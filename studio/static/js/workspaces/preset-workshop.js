@@ -1,7 +1,7 @@
 /* ============================================================================
- * Tela Studio Standalone Full-Screen Preset Workshop
- * 5 Modular Hardware Slots + Bonus Dock + 6 Beginner Big Cards + My Presets
- * Universal Preset Protocol v2 + Live /api/preview-cmd HUD + Eiga Handoff
+ * Tela Studio Standalone Full-Screen Preset Workshop + Unified Beginner Preset Desk
+ * 3 Ways to Build Presets (Workshop / Pro Capture / Universal ComfyUI+Preset Import)
+ * -> Ultra-Clean 3-Step Beginner Creation Desk + Eiga Handoff
  * ========================================================================== */
 
 import { state, store, VIDEO_SIZES, IMAGE_SIZES, PIKA_6STEP_KNOTS } from '../core/store-schema.js';
@@ -37,63 +37,55 @@ const _PW_SLOTS_META = [
 
 const _PW_SCENE_CARDS = [
   {
-    id: 'scene_fast4', recipeId: 'builtin_anyflow2', icon: '⚡', title: '4步闪电试拍',
+    id: 'scene_fast4', recipeId: 'builtin_anyflow2', targetTask: 'video', icon: '⚡', title: '4步闪电试拍',
     desc: 'AnyFlow 2.0 极速 4 步流，几秒钟先看构图、景别和动作走向，废片不心疼。',
     chips: ['4步极速', '0.5MP 试拍', '8G+ 可跑'], recommendedVram: 8, tiers: ['mid_16g', 'low_8_12g'],
-    slots: _pwMakeSlots({
-      base: { mp: '0.5' },
-      sampling: { preset: 'anyflow4', sampler: 'euler', steps: 4, shift: '12/3', knots: '' },
-      loras: { primary: 'auto_anyflow2' },
-    }),
+    slots: _pwMakeSlots({ base: { mp: '0.5' }, sampling: { preset: 'anyflow4', sampler: 'euler', steps: 4, shift: '12/3', knots: '' }, loras: { primary: 'auto_anyflow2' } }),
   },
   {
-    id: 'scene_pika6', recipeId: 'builtin_pika6', icon: '★', title: '6步高清主力',
+    id: 'scene_pika6', recipeId: 'builtin_pika6', targetTask: 'video', icon: '★', title: '6步高清主力',
     desc: 'Pika Flex 6 步蒸馏均衡流，速度与清晰度平衡最好，日常出片最省心。',
     chips: ['6步 LCM', '0.98MP 高清', '12G+ 甜点'], recommendedVram: 12, tiers: ['mid_16g', 'high_24g', 'unknown'],
     slots: _pwMakeSlots(),
   },
   {
-    id: 'scene_czx15', recipeId: 'builtin_czx15', icon: '🎬', title: 'CZX 15步电影渐进流',
+    id: 'scene_czx15', recipeId: 'builtin_czx15', targetTask: 'video', icon: '🎬', title: 'CZX 15步电影渐进流',
     desc: 'Tela 招牌免 LoRA 15 步渐进 Sigma 曲线 + Spark 精控，光影与胶片质感拉满。',
     chips: ['15步渐进', '免LoRA原生', '招牌电影感'], recommendedVram: 24, tiers: ['blackwell_32g', 'high_24g'],
-    slots: _pwMakeSlots({
-      base: { submode: 'fl2va', prefer_role: 'fl2va', mp: '0.5', seconds: 15 },
-      sampling: { preset: 'czx15', sampler: 'euler', steps: 15, knots: _PW_CZX15_KNOTS, spark_tau: 1.3, spark_warmup: 0.2, spark_min_rows: 12288 },
-      loras: { primary: 'none' },
-    }),
+    slots: _pwMakeSlots({ base: { submode: 'fl2va', prefer_role: 'fl2va', mp: '0.5', seconds: 15 }, sampling: { preset: 'czx15', sampler: 'euler', steps: 15, knots: _PW_CZX15_KNOTS, spark_tau: 1.3, spark_warmup: 0.2, spark_min_rows: 12288 }, loras: { primary: 'none' } }),
   },
   {
-    id: 'scene_hd8', recipeId: 'builtin_lightx2v8', icon: '🎥', title: '8步高动态动作流',
+    id: 'scene_hd8', recipeId: 'builtin_lightx2v8', targetTask: 'video', icon: '🎥', title: '8步高动态动作流',
     desc: 'LightX2V 8 步官方主力流，大幅度动作、运镜与首尾帧过渡更稳不崩形。',
     chips: ['8步 Euler', 'Shift 6/3', '大运动稳态'], recommendedVram: 16, tiers: ['blackwell_32g', 'mid_16g'],
-    slots: _pwMakeSlots({
-      base: { submode: 'fl2va', prefer_role: 'fl2va' },
-      sampling: { preset: 'lightx2v8', sampler: 'euler', steps: 8, shift: '6/3', knots: '' },
-      loras: { primary: 'auto_lightx2v' },
-    }),
+    slots: _pwMakeSlots({ base: { submode: 'fl2va', prefer_role: 'fl2va' }, sampling: { preset: 'lightx2v8', sampler: 'euler', steps: 8, shift: '6/3', knots: '' }, loras: { primary: 'auto_lightx2v' } }),
   },
   {
-    id: 'scene_lockface', recipeId: '', icon: '👤', title: '多图人物锁脸流',
+    id: 'scene_lockface', recipeId: '', targetTask: 'video', icon: '👤', title: '多图人物锁脸流',
     desc: '自动挂 Ref2VA 多参底座，适合短剧多角色同框、服装与长相一致性锁脸。',
     chips: ['Ref2VA 锁脸', '多图参考', '短剧一致性'], recommendedVram: 16, tiers: [],
-    slots: _pwMakeSlots({
-      base: { submode: 'multiref', prefer_role: 'ref2va' },
-      sampling: { preset: 'anyflow4', sampler: 'euler', steps: 6, shift: '12/3', knots: '' },
-      loras: { primary: 'auto_anyflow2' },
-      bonus: { refmod: true },
-    }),
+    slots: _pwMakeSlots({ base: { submode: 'multiref', prefer_role: 'ref2va' }, sampling: { preset: 'anyflow4', sampler: 'euler', steps: 6, shift: '12/3', knots: '' }, loras: { primary: 'auto_anyflow2' }, bonus: { refmod: true } }),
   },
   {
-    id: 'scene_lowvram', recipeId: '', icon: '🛡️', title: '8G–12G 小显存稳跑流',
+    id: 'scene_lowvram', recipeId: '', targetTask: 'video', icon: '🛡️', title: '8G–12G 小显存稳跑流',
     desc: '专为非 5090 显卡打造：低显存流式防爆 + Host 卸载 + 超分分块 + Sidecar 长词保护。',
     chips: ['8G–12G 防爆', 'Host 驻留', '分块 512'], recommendedVram: 8, tiers: ['low_8_12g', 'unknown'],
-    slots: _pwMakeSlots({
-      base: { mp: '0.5' },
-      upscale: { latent_scale: 1.5, pixel_tile: 512 },
-      hardware: { vram_policy: 'low_vram', refiner_residency: 'host', metadata_mode: 'sidecar', preload_codecs: 'off' },
-    }),
+    slots: _pwMakeSlots({ base: { mp: '0.5' }, upscale: { latent_scale: 1.5, pixel_tile: 512 }, hardware: { vram_policy: 'low_vram', refiner_residency: 'host', metadata_mode: 'sidecar', preload_codecs: 'off' } }),
   },
 ];
+
+const _PW_EXTRA_TASK_CARDS = {
+  swap: [
+    { id: 'scene_swap_ref2va', targetTask: 'swap', icon: '👤', title: 'Ref2VA 高清锁脸换人', desc: '人物五官还原度高，适合特写与高清短视频换脸换人。', chips: ['Ref2VA', '0.98MP 高清'], tiers: ['blackwell_32g', 'high_24g', 'mid_16g'], slots: _pwMakeSlots({ base: { target_task: 'swap', submode: 'ref2va', prefer_role: 'ref2va', aspect: 'auto', mp: '0.98' } }) },
+    { id: 'scene_swap_viggle', targetTask: 'swap', icon: '⚡', title: 'Viggle 6步动作换人', desc: '原生 6 步角色替换引擎，大幅度舞蹈与跑跳动作贴合极佳。', chips: ['Viggle 6步', '动作极稳'], tiers: ['blackwell_32g', 'mid_16g', 'unknown'], slots: _pwMakeSlots({ base: { target_task: 'swap', submode: 'viggle_swap', prefer_role: 'viggle_swap', aspect: 'auto', mp: '0.57' }, loras: { primary: 'none' } }) },
+    { id: 'scene_swap_low', targetTask: 'swap', icon: '🛡️', title: '8G–12G 小显存稳跑换人', desc: '自动降压流式防爆 + Sidecar，小显存笔记本也能稳跑换人。', chips: ['8G–12G 防爆', 'Host 卸载'], tiers: ['low_8_12g', 'unknown'], slots: _pwMakeSlots({ base: { target_task: 'swap', submode: 'ref2va', prefer_role: 'ref2va', aspect: 'auto', mp: '0.5' }, hardware: { vram_policy: 'low_vram', refiner_residency: 'host', metadata_mode: 'sidecar' } }) },
+  ],
+  image: [
+    { id: 'scene_img_2k', targetTask: 'image', icon: '🖼️', title: 'H3-Image 2K 商业精图', desc: '原生 6 步出 4MP 精图，兼顾皮肤细节、构图光影与中文排版。', chips: ['6步 PDD', '4MP 2K精图'], tiers: ['blackwell_32g', 'high_24g', 'mid_16g', 'unknown'], slots: _pwMakeSlots({ base: { target_task: 'image', submode: 'standard', prefer_role: 'image', aspect: '9:16', mp: '4mp' }, sampling: { preset: 'image_native', sampler: 'auto', steps: 6, knots: '' }, loras: { primary: 'none' }, hardware: { audio_mode: 'none' } }) },
+    { id: 'scene_img_4k', targetTask: 'image', icon: '✨', title: 'H3-Image 4K 超分海报', desc: '4MP 原生出图后自动接 RelayVSR ×2 极速超分，直出超清海报。', chips: ['4MP ➔ 8K超分', 'RelayVSR ×2'], tiers: ['blackwell_32g', 'high_24g'], slots: _pwMakeSlots({ base: { target_task: 'image', submode: 'standard', prefer_role: 'image', aspect: '9:16', mp: '4mp' }, sampling: { preset: 'image_native', sampler: 'auto', steps: 6, knots: '' }, loras: { primary: 'none' }, upscale: { pixel: 'relayvsr', pixel_scale: 2.0 }, hardware: { audio_mode: 'none' } }) },
+    { id: 'scene_img_low', targetTask: 'image', icon: '🛡️', title: '8G–12G 轻量极速生图', desc: '2MP 轻量高清 + 低显存防爆保护，几秒一张不爆显存。', chips: ['2MP 轻量', '8G–12G 防爆'], tiers: ['low_8_12g', 'unknown'], slots: _pwMakeSlots({ base: { target_task: 'image', submode: 'standard', prefer_role: 'image', aspect: '9:16', mp: '2mp' }, sampling: { preset: 'image_native', sampler: 'auto', steps: 6, knots: '' }, loras: { primary: 'none' }, hardware: { vram_policy: 'low_vram', refiner_residency: 'host', audio_mode: 'none', metadata_mode: 'sidecar' } }) },
+  ],
+};
 
 const _PW_SAMPLING_PRESETS = [
   { id: 'anyflow4',  name: 'AnyFlow2 4步闪电',  sub: '4步 Euler · Shift 12/3 · 极速看构图', steps: 4,  sampler: 'euler',  cfg: 1.0, shift: '12/3', knots: '',               dwd: '',          lora: 'auto_anyflow2', step_cache: 'off', spark_mode: 'on', spark_tau: null, spark_warmup: null, spark_min_rows: null, window_mode: 'auto', badge: '4步' },
@@ -105,10 +97,13 @@ const _PW_SAMPLING_PRESETS = [
 ];
 
 const _pwState = {
-  open: false, selectedSlot: 'base', bonusOpen: false,
+  open: false, returnMode: 'beginner', selectedSlot: 'base', bonusOpen: false,
   activeSceneId: 'scene_pika6', activeSavedId: '', guardNotices: [], snapSlot: '',
   previewPlan: null, previewLoading: false, previewTimer: null, previewSeq: 0, previewAbort: null,
-  saveEditId: '', slots: _pwMakeSlots(),
+  saveEditId: '', pendingOrigin: 'workshop',
+  begPickerOpen: { video: true, swap: true, image: true },
+  importDraft: null, importTargetTask: 'video',
+  slots: _pwMakeSlots(),
 };
 
 function _pwClone(obj) { return JSON.parse(JSON.stringify(obj || {})); }
@@ -140,10 +135,10 @@ function _pwCatalogInstalled(id) {
   return item ? !!item.installed : null;
 }
 
-function _pwCheckSlotMissing(slotKey) {
+function _pwCheckSlotMissing(slotKey, customSlots = null) {
   const m = _pwGetStatus()?.models;
   if (!m) return null;
-  const s = _pwState.slots;
+  const s = customSlots || _pwState.slots;
   const t = s.base.target_task || 'video';
   if (slotKey === 'base') {
     const dits = m.available_dit || [];
@@ -169,6 +164,47 @@ function _pwCheckSlotMissing(slotKey) {
     if (t !== 'image' && s.upscale.latent === 'lms_v01' && !lus.some(u => u.variant === 'lms_v01' || String(u.filename || '').toLowerCase().includes('lms'))) return { pkgId: 'latent_upscaler_lms_v01', label: '未下载 LMS v0.1 二采模型 · 去补齐' };
     const pxPkg = { relayvsr: 'relayvsr_x2_dit', 'relayvsr-x4': 'relayvsr_x4_dit', 'seedvr2-3b': 'seedvr2_3b_dit', 'seedvr2-7b': 'seedvr2_7b_sharp_dit' }[s.upscale.pixel];
     if (pxPkg && _pwCatalogInstalled(pxPkg) === false) return { pkgId: pxPkg, label: `未下载 ${s.upscale.pixel} · 去模型管家补齐` };
+  }
+  return null;
+}
+
+function _pwCollectRequiredModels(slotsObj) {
+  const s = slotsObj || _pwState.slots;
+  const req = [];
+  const push = v => { if (v && !req.includes(v)) req.push(v); };
+  if (s.base.checkpoint && s.base.checkpoint !== 'auto') push(s.base.checkpoint);
+  if (s.sampling.dwd_adapter === 'auto_pih3') push('adapter_pih3_4step_dwd');
+  const loraMap = { auto_lightx2v: 'lora_lightx2v_fl2va_8step', auto_anyflow2: 'lora_anyflow2_ref2va_4step', auto_pika: 'lora_pika_fl2va_6step' };
+  if (s.loras.primary && s.loras.primary !== 'none') push(loraMap[s.loras.primary] || s.loras.primary);
+  if (s.loras.secondary) push(s.loras.secondary);
+  (s.loras.extra || []).forEach(x => { if (x && x.file) push(x.file); });
+  if (s.upscale.latent === '3d_conv_v1') push('latent_upscaler_3d_conv');
+  if (s.upscale.latent === 'lms_v01') push('latent_upscaler_lms_v01');
+  const pxPkg = { relayvsr: 'relayvsr_x2_dit', 'relayvsr-x4': 'relayvsr_x4_dit', 'seedvr2-3b': 'seedvr2_3b_dit', 'seedvr2-7b': 'seedvr2_7b_sharp_dit' }[s.upscale.pixel];
+  if (pxPkg) push(pxPkg);
+  if (s.bonus.controlnet && s.bonus.controlnet !== 'off') push('controlnet_union_v2_int8');
+  return req;
+}
+
+function _pwCheckPresetMissing(presetObj) {
+  if (!presetObj) return null;
+  const sl = presetObj.slots?.base ? _pwMakeSlots(presetObj.slots) : null;
+  if (sl) {
+    for (const k of ['base', 'sampling', 'loras', 'upscale']) {
+      const m = _pwCheckSlotMissing(k, sl);
+      if (m) return m;
+    }
+  }
+  const st = _pwGetStatus();
+  const cat = st?.models?.catalog || [];
+  const loras = (st?.models?.available_loras || []).map(l => String(l.filename || '').toLowerCase());
+  const reqs = Array.isArray(presetObj.required_models) ? presetObj.required_models : (presetObj.params?.referenced_models || []);
+  for (const r of reqs) {
+    const cItem = cat.find(x => x.id === r);
+    if (cItem && !cItem.installed) return { pkgId: cItem.id, label: `缺少配套模型 (${cItem.name || cItem.id}) · 点此去模型管家补齐` };
+    if (!cItem && String(r).toLowerCase().endsWith('.safetensors') && !loras.some(fn => fn.includes(String(r).toLowerCase()))) {
+      return { pkgId: '', label: `缺少配套权重 ${r} · 点此打开模型管家查看` };
+    }
   }
   return null;
 }
@@ -211,8 +247,8 @@ function _pwIsSlotMounted(slotKey) {
   return false;
 }
 
-function _pwSlotSummary(slotKey) {
-  const s = _pwState.slots;
+function _pwSlotSummary(slotKey, customSlots = null) {
+  const s = customSlots || _pwState.slots;
   const t = s.base.target_task || 'video';
   if (slotKey === 'base') {
     const subMap = {
@@ -240,7 +276,8 @@ function _pwSlotSummary(slotKey) {
     };
   }
   if (slotKey === 'loras') {
-    if (!_pwIsSlotMounted('loras')) return { main: '未挂载 · 直跳过此步', sub: '可从下方拖入或单击挂载加速/风格 LoRA', chips: [] };
+    const mounted = !!(s.loras.primary && s.loras.primary !== 'none') || !!s.loras.secondary || (s.loras.extra || []).some(x => x && x.file);
+    if (!mounted) return { main: '未挂载 · 直跳过此步', sub: '可从下方拖入或单击挂载加速/风格 LoRA', chips: [] };
     const pMap = { auto_lightx2v: 'LightX2V 8步', auto_anyflow2: 'AnyFlow2 4步', auto_pika: 'Pika 6步', auto: '自动匹配加速' };
     const names = [];
     if (s.loras.primary && s.loras.primary !== 'none') names.push(`${pMap[s.loras.primary] || s.loras.primary} ×${s.loras.primary_strength ?? 1.0}`);
@@ -253,14 +290,13 @@ function _pwSlotSummary(slotKey) {
     };
   }
   if (slotKey === 'upscale') {
-    if (!_pwIsSlotMounted('upscale')) return { main: '未挂载 · 直出基础画质', sub: '从下方拖入潜空间二采或像素超分即可高清放大', chips: [] };
+    const hasL = t !== 'image' && s.upscale.latent && s.upscale.latent !== 'off';
+    const hasP = !!(s.upscale.pixel && s.upscale.pixel !== 'off');
+    if (!hasL && !hasP) return { main: '未挂载 · 直出基础画质', sub: '从下方拖入潜空间二采或像素超分即可高清放大', chips: [] };
     const parts = [];
     const chips = [];
-    if (t !== 'image' && s.upscale.latent !== 'off') {
-      parts.push(`二采 ${s.upscale.latent === 'lms_v01' ? 'LMS v0.1' : '3D-Conv v1'}`);
-      chips.push(`二采 ${s.upscale.latent_scale || 2}×`, s.upscale.latent_mode || 'split');
-    }
-    if (s.upscale.pixel !== 'off') {
+    if (hasL) { parts.push(`二采 ${s.upscale.latent === 'lms_v01' ? 'LMS v0.1' : '3D-Conv v1'}`); chips.push(`二采 ${s.upscale.latent_scale || 2}×`, s.upscale.latent_mode || 'split'); }
+    if (hasP) {
       const pxMap = { relayvsr: 'RelayVSR ×2', 'relayvsr-x4': 'RelayVSR ×4', 'seedvr2-3b': 'SeedVR2 3B', 'seedvr2-7b': 'SeedVR2 7B' };
       parts.push(pxMap[s.upscale.pixel] || s.upscale.pixel);
       chips.push(s.upscale.pixel_tile > 0 ? `分块 ${s.upscale.pixel_tile}` : '整帧超分');
@@ -277,8 +313,8 @@ function _pwSlotSummary(slotKey) {
   };
 }
 
-function _pwCompileToV2Payload() {
-  const s = _pwState.slots;
+function _pwCompileToV2Payload(customSlots = null) {
+  const s = customSlots || _pwState.slots;
   const t = s.base.target_task || 'video';
   const params = {
     prefer_role: s.base.prefer_role || (s.base.submode === 'multiref' ? 'ref2va' : 'fl2va'),
@@ -314,7 +350,7 @@ function _pwCompileToV2Payload() {
   else if (s.upscale.pixel === 'seedvr2-7b' || s.sampling.preset === 'czx15' || s.sampling.preset === 'native25') recVram = 24;
   else if (s.upscale.latent !== 'off' || s.upscale.pixel !== 'off' || s.base.mp === '1.5' || s.base.mp === '2.0') recVram = 16;
 
-  return { schema_version: 2, target_task: t, recommended_vram_gb: recVram, slots: _pwClone(s), params };
+  return { schema_version: 2, target_task: t, recommended_vram_gb: recVram, required_models: _pwCollectRequiredModels(s), slots: _pwClone(s), params };
 }
 
 function _pwHydrateFromRecipe(recipe) {
@@ -323,7 +359,7 @@ function _pwHydrateFromRecipe(recipe) {
   if (recipe.slots && typeof recipe.slots === 'object' && recipe.slots.base) {
     _pwState.slots = _pwMakeSlots(recipe.slots);
   } else {
-    const t = ['video', 'image', 'swap'].includes(recipe.target_task) ? recipe.target_task : 'video';
+    const t = ['video', 'image', 'swap'].includes(recipe.target_task) ? recipe.target_task : (p.prefer_role === 'image' ? 'image' : 'video');
     const sub = t === 'image' ? (p.image_submode || 'standard') : (t === 'swap' ? (p.swap_engine || 'ref2va') : (p.video_submode || (p.prefer_role === 'fl2va' ? 'fl2va' : (p.prefer_role === 'ref2va' ? 'multiref' : 'standard'))));
     let preset = 'custom';
     if (p.dwd_adapter === 'auto_pih3') preset = 'pih3_dwd';
@@ -348,6 +384,12 @@ function _pwHydrateFromWorkspace(targetTask) {
   const t = ['video', 'image', 'swap'].includes(targetTask) ? targetTask : (['video', 'image', 'swap'].includes(store.task) ? store.task : 'video');
   const cfg = _pwGetStatus()?.config || {};
   const st = state[t] || state.video;
+  if (store.mode === 'beginner' && st.activePreset) {
+    _pwHydrateFromRecipe(st.activePreset);
+    _pwState.slots.base.aspect = ['custom', 'source', 'auto'].includes(st.aspect) ? _pwState.slots.base.aspect : (st.aspect || _pwState.slots.base.aspect);
+    if (t === 'video') { _pwState.slots.base.seconds = Number(st.seconds) || _pwState.slots.base.seconds; _pwState.slots.hardware.audio_mode = st.audioMode || 'generate'; }
+    return;
+  }
   const pfx = t === 'image' ? 'pi' : (t === 'swap' ? 'ps' : 'pv');
   const gVal = (id, fb) => document.getElementById(id)?.value ?? fb;
   const knots = String(gVal(pfx + 'Knots', '') || '').trim();
@@ -399,6 +441,255 @@ function _pwHydrateFromWorkspace(targetTask) {
   });
   _pwEnforceFoolproofing();
 }
+
+function _pwOriginMeta(rec) {
+  const o = String(rec?.origin || rec?.source || 'builtin').toLowerCase();
+  if (o === 'pro_capture') return { label: '专业模式打包', cls: 'origin-pro' };
+  if (o === 'comfyui') return { label: 'ComfyUI 提取', cls: 'origin-comfy' };
+  if (o === 'workshop' || o === 'workshop_v2') return { label: '工坊定制', cls: 'origin-pro' };
+  if (o === 'tela_preset_v2' || o === 'imported') return { label: '分享导入', cls: 'origin-comfy' };
+  return { label: '官方推荐', cls: '' };
+}
+
+/* ================= GLOBAL MODALS HOST (SAVE / UNIVERSAL IMPORT / EIGA) ================= */
+
+function _pwEnsureGlobalModals() {
+  const host = document.getElementById('pwGlobalModalsHost');
+  if (!host || host.dataset?.mounted === '1') return;
+  if (host.dataset) host.dataset.mounted = '1';
+  host.innerHTML = `
+    <div class="pw-modal-mask hidden" id="pwSaveModal" onclick="pwCloseSaveModal()">
+      <div class="pw-modal-box" onclick="event.stopPropagation()">
+        <div class="pw-sec-hd"><span class="pw-sec-title" id="pwSaveModalTitle" style="font-size:15px;">💾 打包保存到我的配置夹（通用协议 v2）</span><button type="button" class="btn btn-sm" onclick="pwCloseSaveModal()">关闭</button></div>
+        ${_pwField('配置名称', '<input type="text" id="pwSaveName" placeholder="例如：我的 5090 电影 15步+超分" />')}
+        ${_pwField('备注说明（方便以后回看或分享给粉丝）', '<input type="text" id="pwSaveDesc" placeholder="例如：适合夜景人物特写，15步光影稳" />')}
+        <div class="pw-knobs-grid">
+          ${_pwField('场景标签（用逗号分隔）', '<input type="text" id="pwSaveTags" placeholder="电影感, 15步渐进, 5090满血" />')}
+          ${_pwField('创作者署名（可选，分享卡展示）', '<input type="text" id="pwSaveAuthor" placeholder="例如：你的昵称 / UP主名" />')}
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">
+          <button type="button" class="btn" onclick="pwExportCurrentJson()">📤 顺手导出 .tela-preset.json</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn" onclick="pwCloseSaveModal()">取消</button>
+            <button type="button" class="btn btn-blue" onclick="pwConfirmSavePreset()">确认保存</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pw-modal-mask hidden" id="pwImportModal" onclick="pwCloseImportModal()">
+      <div class="pw-modal-box" style="width:min(640px,95vw);" onclick="event.stopPropagation()">
+        <div class="pw-sec-hd"><span class="pw-sec-title" style="font-size:15.5px;">📥 万能配置导入（Tela 分享卡 + ComfyUI 工作流）</span><button type="button" class="btn btn-sm" onclick="pwCloseImportModal()">关闭</button></div>
+        <div class="pw-sec-hint" style="font-size:12px;color:var(--ink-2);line-height:1.5;">不用区分格式：拖入或粘贴别人的 <b>.tela-preset.json</b> 配置卡，或者 <b>ComfyUI 工作流 JSON</b>，系统自动提取 Sigmas 曲线、Spark、叠挂 LoRA 与超分，直接变成新手可用配置卡！</div>
+        <div class="pw-import-drop" id="pwModalImportDrop" ondragover="pwOnModalImportDragOver(event)" ondragleave="pwOnModalImportDragLeave()" ondrop="pwOnModalImportDrop(event)" onclick="pwTriggerImportPick()">
+          <span>📂 拖入 <b>.tela-preset.json</b> 或 <b>ComfyUI .json</b> 文件，或点此选择文件</span>
+          <span class="btn btn-sm btn-blue">选择文件</span>
+        </div>
+        <input type="file" id="pwImportFileInput" accept=".json,.tela-preset.json" class="hidden" onchange="pwHandleImportFile(event)" />
+        ${_pwField('或直接粘贴 JSON 文本（支持 ComfyUI API / 工作流 JSON）', '<textarea id="pwImportJsonText" class="mono" rows="5" style="width:100%;padding:8px;border-radius:9px;border:1px solid var(--line);background:var(--soft);font-size:11.5px;" placeholder="把 .tela-preset.json 或 ComfyUI JSON 粘贴在这里，再点「解析识别」..."></textarea>')}
+        <div id="pwImportPreviewBox"></div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+          <button type="button" class="btn" onclick="pwParseImportTextarea()">🔍 解析识别 JSON</button>
+          <div style="display:flex;gap:8px;">
+            <button type="button" class="btn" onclick="pwCloseImportModal()">取消</button>
+            <button type="button" class="btn btn-blue" id="pwBtnCommitImport" disabled onclick="pwCommitUniversalImport()">保存并立即套用</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="pw-modal-mask hidden" id="pwEigaModal" onclick="pwCloseEigaModal()">
+      <div class="pw-modal-box" onclick="event.stopPropagation()">
+        <div class="pw-sec-hd"><span class="pw-sec-title" style="font-size:15.5px;">🎬 用这套配置，去 Eiga · 一幕 拍整部短片</span><button type="button" class="btn btn-sm" onclick="pwCloseEigaModal()">关闭</button></div>
+        <div class="pw-sec-hint" style="font-size:12.5px;color:var(--ink-2);line-height:1.6;">未检测到本机运行中的 <b>Eiga · 一幕</b>（端口 <code class="mono">18473</code>）。你的配置已遵循跨平台通用协议 v2，启动 Eiga 后可直接共享同一份 <code class="mono">studio_recipes.json</code>，把这套单镜配方放大到整部短片生产：</div>
+        <div class="pw-eiga-steps">
+          <div class="pw-eiga-step"><b>1. AI 导演拆剧本</b>一句话或小说自动拆成完整分镜表与运镜节奏。</div>
+          <div class="pw-eiga-step"><b>2. 角色三视图锁脸</b>固定全剧主角三视图、场景空镜与道具锚点。</div>
+          <div class="pw-eiga-step"><b>3. 多镜批量套用当前配方</b>一键把这套 5 槽流水线套用到几十个镜头自动跑片。</div>
+          <div class="pw-eiga-step"><b>4. OpenFilm 自动成片</b>自动配音、对齐字幕、加转场剪辑成完整成片。</div>
+        </div>
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">
+          <button type="button" class="btn" onclick="pwExportCurrentJson()">📤 先导出 .tela-preset.json 备份</button>
+          <a class="btn btn-blue" href="https://eigafilm.com" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">前往 Eiga · 一幕 官网 (eigafilm.com) ➔</a>
+        </div>
+      </div>
+    </div>`;
+}
+
+/* ================= ULTRA-CLEAN BEGINNER PRESET DOCK & INTENT PILLS ================= */
+
+function _pwGetBeginnerCardsForTask(t) {
+  const builtins = t === 'video' ? _PW_SCENE_CARDS : (_PW_EXTRA_TASK_CARDS[t] || []);
+  const customs = _pwGetRecipes().filter(r => !r.builtin && (r.target_task || 'video') === t);
+  return { builtins, customs };
+}
+
+function _pwBuildCapabilityChips(preset) {
+  const sl = preset?.slots?.base ? _pwMakeSlots(preset.slots) : null;
+  if (sl) {
+    const t = sl.base.target_task || 'video';
+    const out = [_pwSlotSummary('base', sl).main, _pwSlotSummary('sampling', sl).main];
+    if (t !== 'image' && sl.upscale.latent !== 'off') out.push(`含 ${sl.upscale.latent_scale || 2}× 二采`);
+    if (sl.upscale.pixel !== 'off') out.push(`含 ${sl.upscale.pixel}`);
+    if (sl.hardware.vram_policy === 'low_vram') out.push('8-12G 防爆');
+    return out.slice(0, 4);
+  }
+  return Array.isArray(preset?.chips) ? preset.chips : (Array.isArray(preset?.scene_tags) ? preset.scene_tags : ['通用配置 v2']);
+}
+
+export function renderBeginnerPresetDocks() {
+  const gpu = _pwDetectGpuTier();
+  ['video', 'swap', 'image'].forEach(t => {
+    const dock = document.getElementById('bPresetDock-' + t);
+    if (dock) {
+      const ap = state[t]?.activePreset || null;
+      const { builtins, customs } = _pwGetBeginnerCardsForTask(t);
+      const pickerOpen = !!_pwState.begPickerOpen[t];
+      const miss = ap ? _pwCheckPresetMissing(ap) : null;
+      const om = ap ? _pwOriginMeta(ap) : { label: '显卡自动匹配', cls: '' };
+      const chips = ap ? _pwBuildCapabilityChips(ap) : ['省心自动防爆', gpu.badge.split('·')[0].trim()];
+      dock.innerHTML = `
+        <div class="card bp-dock-card" ondragover="pwOnBegDockDragOver(event)" ondragleave="pwOnBegDockDragLeave(event)" ondrop="pwOnBegDockDrop(event,'${t}')">
+          <div class="step-hd" style="margin-bottom:0;">
+            <div class="step-t"><span class="step-n">1</span>选择配置方案（无需调复杂参数）</div>
+            <span class="sub">${esc(gpu.badge.split('·')[0].trim())}</span>
+          </div>
+          <div class="bp-active-box">
+            <div class="bp-active-top">
+              <span class="bp-active-title">${ap ? `${esc(ap.icon || '⚡')} ${esc(ap.name || ap.title)}` : '⚡ 智能自动推荐（点下方选一张即可锁定）'}</span>
+              <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
+                <span class="bp-source-badge ${om.cls}">${esc(om.label)}${ap?.author ? ` · ${esc(ap.author)}` : ''}</span>
+                ${ap ? `<button type="button" class="pw-icon-btn" onclick="pwClearBeginnerPreset('${t}')">恢复自动</button>` : ''}
+              </div>
+            </div>
+            <div class="bp-active-desc">${esc(ap?.desc || '已按本机显卡开启自动省心防爆；点选下方大卡或拖入别人的配置卡，即可一键套用全套参数直接生成。')}</div>
+            <div class="bp-pill-strip">${chips.map(c => `<span class="bp-cap-chip">${esc(c)}</span>`).join('')}</div>
+            ${miss ? `<button type="button" class="bp-miss-bar" onclick="openModelsHighlight('${esc(miss.pkgId || '')}')"><span>⚠ ${esc(miss.label)}</span><span>去补齐 ➔</span></button>` : ''}
+          </div>
+          <div class="bp-dock-ops">
+            <button type="button" class="btn btn-sm ${pickerOpen ? 'btn-blue' : ''}" onclick="pwToggleBegPicker('${t}')">${pickerOpen ? '▾ 收起配置列表' : `▸ 换个配置 (${builtins.length + customs.length})`}</button>
+            <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('${t}')">📥 导入配置 / ComfyUI</button>
+            <button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('${t}')">⚡ 去配置工坊定制 ➔</button>
+          </div>
+          ${pickerOpen ? `
+            <div class="bp-picker-drawer">
+              ${customs.map(r => {
+                const act = ap?.id === r.id;
+                const om2 = _pwOriginMeta(r);
+                return `<button type="button" class="bp-mini-card ${act ? 'active' : ''}" onclick="pwApplyPresetToBeginner('${t}','${esc(r.id)}')">
+                  <div class="bp-mini-hd"><span class="bp-mini-name">📁 ${esc(r.name)}</span><span class="bp-source-badge ${om2.cls}">${esc(om2.label)}</span></div>
+                  <div class="bp-mini-sub">${esc(r.desc || (Array.isArray(r.scene_tags) ? r.scene_tags.join(' · ') : '自定义配置'))}</div>
+                </button>`;
+              }).join('')}
+              ${builtins.map(c => {
+                const act = ap?.id === c.id;
+                const rec = (c.tiers || []).includes(gpu.tier);
+                return `<button type="button" class="bp-mini-card ${act ? 'active' : ''}" onclick="pwApplyPresetToBeginner('${t}','${esc(c.id)}')">
+                  <div class="bp-mini-hd"><span class="bp-mini-name">${esc(c.icon)} ${esc(c.title)}</span>${rec ? '<span class="pw-gpu-rec-badge">★ 显卡首选</span>' : ''}</div>
+                  <div class="bp-mini-sub">${esc((c.chips || []).join(' · '))}</div>
+                </button>`;
+              }).join('')}
+            </div>
+            <div class="bp-drop-hint">💡 也可以直接把粉丝群或网上下载的 <b>.tela-preset.json</b> / <b>ComfyUI .json</b> 拖到这张卡片上直接用</div>
+          ` : ''}
+        </div>`;
+    }
+    const intent = document.getElementById('bIntentCard-' + t);
+    if (intent) intent.innerHTML = _pwRenderBegIntentCard(t);
+  });
+}
+
+function _pwRenderBegIntentCard(t) {
+  const st = state[t] || {};
+  if (t === 'video') {
+    const aspects = [['16:9', '🖥️ 横屏 16:9'], ['9:16', '📱 竖屏 9:16'], ['21:9', '🎬 宽屏 21:9'], ['1:1', '⬜ 方形 1:1']];
+    const durs = [[5, '5 秒'], [10, '10 秒'], [15, '15 秒']];
+    const auds = [['generate', '🔊 原生有声'], ['none', '🔇 静音省显存']];
+    return `<div class="card stack" style="gap:11px;">
+      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">3</span>画幅、时长与声音</div><span class="sub">其余技术参数已由上方配置自动托管</span></div>
+      <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${st.aspect === v ? 'active' : ''}" onclick="pwBegSetField('video','aspect','${v}')">${l}</button>`).join('')}</div></div>
+      <div class="bp-intent-group"><div class="lbl">视频时长</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${Number(st.seconds) === v ? 'active' : ''}" onclick="pwBegSetField('video','seconds',${v})">${l}</button>`).join('')}</div></div>
+      <div class="bp-intent-group"><div class="lbl">声音设置</div><div class="bp-intent-row">${auds.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.audioMode || 'generate') === v ? 'active' : ''}" onclick="pwBegSetField('video','audio','${v}')">${l}</button>`).join('')}</div></div>
+    </div>`;
+  }
+  if (t === 'swap') {
+    const aspects = [['auto', '🔄 跟随原视频'], ['9:16', '📱 竖屏 9:16'], ['16:9', '🖥️ 横屏 16:9']];
+    const durs = [['preview_5s', '⚡ 先试 5 秒（推荐）'], ['full', '🎞️ 完整原视频']];
+    return `<div class="card stack" style="gap:11px;">
+      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">3</span>画幅与换人时长</div><span class="sub">底层引擎参数已由上方配置托管</span></div>
+      <div class="bp-intent-group"><div class="lbl">输出方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.aspect || 'auto') === v ? 'active' : ''}" onclick="pwBegSetField('swap','aspect','${v}')">${l}</button>`).join('')}</div></div>
+      <div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>
+    </div>`;
+  }
+  const aspects = [['9:16', '📱 竖屏 9:16'], ['3:4', '🖼️ 写真 3:4'], ['16:9', '🖥️ 横屏 16:9'], ['1:1', '⬜ 方形 1:1']];
+  return `<div class="card stack" style="gap:11px;">
+    <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">3</span>构图画幅</div><span class="sub">清晰度与超分已由上方配置自动托管</span></div>
+    <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>
+  </div>`;
+}
+
+export function pwToggleBegPicker(t) { _pwState.begPickerOpen[t] = !_pwState.begPickerOpen[t]; renderBeginnerPresetDocks(); }
+
+export function pwBegSetField(t, field, val) {
+  if (t === 'video') {
+    if (field === 'aspect') syncVidField('aspect', val);
+    else if (field === 'seconds') onVidDurPreset('b', String(val));
+    else if (field === 'audio') syncVidField('audio', val);
+  } else if (t === 'swap') {
+    if (field === 'aspect') syncSwapField('aspect', val);
+    else if (field === 'dur') syncSwapField('dur', val);
+  } else if (t === 'image') {
+    if (field === 'aspect') syncImgField('aspect', val);
+  }
+  renderBeginnerPresetDocks();
+}
+
+export function pwClearBeginnerPreset(t) {
+  if (state[t]) state[t].activePreset = null;
+  renderBeginnerPresetDocks();
+  schedulePreview(true);
+  toast('已恢复自动推荐省心防爆模式');
+}
+
+export function pwApplyPresetToBeginner(t, presetId) {
+  const { builtins, customs } = _pwGetBeginnerCardsForTask(t);
+  let target = customs.find(r => r.id === presetId);
+  if (!target) {
+    const card = builtins.find(c => c.id === presetId);
+    if (card) {
+      const compiled = _pwCompileToV2Payload(card.slots);
+      target = { id: card.id, name: card.title, icon: card.icon, desc: card.desc, origin: 'builtin', chips: card.chips, ...compiled };
+    }
+  }
+  if (!target) return;
+  _pwHydrateFromRecipe(target);
+  const compiled = _pwCompileToV2Payload();
+  state[t].activePreset = { ...target, slots: compiled.slots, params: compiled.params, required_models: target.required_models || compiled.required_models };
+  _pwState.begPickerOpen[t] = false;
+
+  // Auto-adapt upload box & hardware settings cleanly
+  if (t === 'video') {
+    const sub = compiled.slots.base.submode || 'standard';
+    if (['standard', 'fl2va', 'multiref'].includes(sub)) setVidSubmode(sub);
+    if (compiled.params.seconds) onVidDurPreset('b', String(compiled.params.seconds));
+  } else if (t === 'swap' && compiled.params.swap_engine) {
+    setSwapEngine(compiled.params.swap_engine, { preserveCkpt: true, preserveMp: true, silent: true });
+  }
+  _pwSyncSettingsIfChanged(compiled.slots);
+  renderBeginnerPresetDocks();
+  schedulePreview(true);
+  toast(`已装好配置卡：${target.name || target.title}`);
+}
+
+export function pwOnBegDockDragOver(ev) { ev.preventDefault(); ev.currentTarget?.classList?.add('is-dragover'); }
+export function pwOnBegDockDragLeave(ev) { ev.currentTarget?.classList?.remove('is-dragover'); }
+export function pwOnBegDockDrop(ev, t) {
+  ev.preventDefault(); ev.currentTarget?.classList?.remove('is-dragover');
+  const f = ev.dataTransfer?.files?.[0];
+  if (f) { _pwState.importTargetTask = t; _pwReadAndImportFile(f, { applyToBeginner: true }); }
+}
+
+/* ================= LIVE HUD & WORKSHOP BOARD RENDERING ================= */
 
 function _pwComputeResolutionChain() {
   const s = _pwState.slots;
@@ -484,9 +775,8 @@ function _pwRenderEnergyConduits() {
   let lines = '';
   for (let i = 0; i < xs.length - 1; i++) {
     lines += `<line x1="${xs[i]}%" y1="18" x2="${xs[i + 1]}%" y2="18" class="pw-conduit-base" />`;
-    if (mounted[i] && mounted[i + 1]) {
-      lines += `<line x1="${xs[i]}%" y1="18" x2="${xs[i + 1]}%" y2="18" class="pw-conduit-pulse" stroke="url(#pwGrad${i})" />`;
-    } else if (mounted[i]) {
+    if (mounted[i] && mounted[i + 1]) lines += `<line x1="${xs[i]}%" y1="18" x2="${xs[i + 1]}%" y2="18" class="pw-conduit-pulse" stroke="url(#pwGrad${i})" />`;
+    else if (mounted[i]) {
       let nxt = i + 2;
       while (nxt < xs.length && !mounted[nxt]) nxt++;
       if (nxt < xs.length) lines += `<line x1="${xs[i]}%" y1="18" x2="${xs[nxt]}%" y2="18" class="pw-conduit-pulse" stroke="url(#pwGrad${i})" opacity="0.72" />`;
@@ -637,12 +927,10 @@ function _pwRenderHudInner() {
     </div>`;
 }
 
-function _pwUpdateHudDom() {
-  const hud = document.getElementById('pwHudCard');
-  if (hud) hud.innerHTML = _pwRenderHudInner();
-}
+function _pwUpdateHudDom() { const hud = document.getElementById('pwHudCard'); if (hud) hud.innerHTML = _pwRenderHudInner(); }
 
 export function renderPresetWorkshop() {
+  _pwEnsureGlobalModals();
   const root = document.getElementById('presetWorkshopView');
   if (!root) return;
   _pwEnforceFoolproofing();
@@ -684,11 +972,11 @@ export function renderPresetWorkshop() {
         <div class="pw-sec-hd"><span class="pw-sec-title">📁 我的配置夹 (${customs.length})</span><button type="button" class="btn btn-sm btn-blue" onclick="pwOpenSaveModal()">+ 存为新配置</button></div>
         <div class="pw-folder-list">${customs.length ? customs.map(r => {
           const isDef = defId === r.id;
+          const om = _pwOriginMeta(r);
           const tags = Array.isArray(r.scene_tags) && r.scene_tags.length ? r.scene_tags.join(' · ') : (r.desc || '自定义全链路配置');
-          return `<div class="pw-saved-item ${_pwState.activeSavedId === r.id ? 'active' : ''}"><div class="pw-saved-main" onclick="pwLoadSavedRecipe('${esc(r.id)}')"><div class="pw-saved-title"><span>${isDef ? '★ ' : ''}${esc(r.name)}</span><span class="pw-chip">${esc((r.target_task || 'video').toUpperCase())}</span></div><div class="pw-saved-sub">${esc(tags)}</div></div><div class="pw-saved-ops"><button type="button" class="pw-icon-btn ${isDef ? 'is-def' : ''}" title="设为启动默认配置" onclick="pwToggleDefaultRecipe('${esc(r.id)}')">${isDef ? '★默认' : '设默认'}</button><button type="button" class="pw-icon-btn" title="重命名与备注" onclick="pwOpenSaveModal('${esc(r.id)}')">编辑</button><button type="button" class="pw-icon-btn" title="导出分享给粉丝" onclick="pwExportRecipeById('${esc(r.id)}')">导出</button><button type="button" class="pw-icon-btn" title="带此配置去 Eiga 拍短片" onclick="pwHandoffToEiga('${esc(r.id)}')">Eiga</button><button type="button" class="pw-icon-btn danger" title="删除此配置" onclick="pwDeleteSavedRecipe('${esc(r.id)}')">删</button></div></div>`;
-        }).join('') : '<div class="pw-folder-empty">还没有保存过自定义配置。<br/>调好下面插槽后点「保存到我的配置」，或直接拖入别人的 <b>.tela-preset.json</b> / ComfyUI JSON 即可导入。</div>'}</div>
-        <div class="pw-import-drop" id="pwImportDrop" ondragover="pwOnImportDragOver(event)" ondragleave="pwOnImportDragLeave(event)" ondrop="pwOnImportDrop(event)" onclick="pwTriggerImportPick()"><span>📥 拖入 <b>.tela-preset.json</b> 或 <b>ComfyUI JSON</b> 一键导入</span><span class="btn btn-sm">选择文件</span></div>
-        <input type="file" id="pwImportFileInput" accept=".json,.tela-preset.json" class="hidden" onchange="pwHandleImportFile(event)" />
+          return `<div class="pw-saved-item ${_pwState.activeSavedId === r.id ? 'active' : ''}"><div class="pw-saved-main" onclick="pwLoadSavedRecipe('${esc(r.id)}')"><div class="pw-saved-title"><span>${isDef ? '★ ' : ''}${esc(r.name)}</span><span class="bp-source-badge ${om.cls}">${esc(om.label)}</span></div><div class="pw-saved-sub">${esc(r.author ? `${r.author} · ${tags}` : tags)}</div></div><div class="pw-saved-ops"><button type="button" class="pw-icon-btn ${isDef ? 'is-def' : ''}" title="设为启动默认配置" onclick="pwToggleDefaultRecipe('${esc(r.id)}')">${isDef ? '★默认' : '设默认'}</button><button type="button" class="pw-icon-btn" title="重命名与备注" onclick="pwOpenSaveModal('${esc(r.id)}')">编辑</button><button type="button" class="pw-icon-btn" title="导出分享给粉丝" onclick="pwExportRecipeById('${esc(r.id)}')">导出</button><button type="button" class="pw-icon-btn" title="带此配置去 Eiga 拍短片" onclick="pwHandoffToEiga('${esc(r.id)}')">Eiga</button><button type="button" class="pw-icon-btn danger" title="删除此配置" onclick="pwDeleteSavedRecipe('${esc(r.id)}')">删</button></div></div>`;
+        }).join('') : '<div class="pw-folder-empty">还没有保存过自定义配置。<br/>调好下面插槽后点「保存到我的配置」，或从专业模式点「打包存为配置」，也可直接拖入 <b>.tela-preset.json</b> / ComfyUI JSON。</div>'}</div>
+        <div class="pw-import-drop" id="pwImportDrop" ondragover="pwOnImportDragOver(event)" ondragleave="pwOnImportDragLeave(event)" ondrop="pwOnImportDrop(event)" onclick="pwOpenUniversalImporter('${t}')"><span>📥 拖入或粘贴 <b>.tela-preset.json</b> / <b>ComfyUI JSON</b> 一键导入</span><span class="btn btn-sm">打开导入器</span></div>
       </div>
     </section>
 
@@ -738,37 +1026,13 @@ export function renderPresetWorkshop() {
         ${_pwRenderPartsBin()}
       </div>
       <div class="pw-panel-card pw-hud-card" id="pwHudCard">${_pwRenderHudInner()}</div>
-    </section>
-
-    <div class="pw-modal-mask hidden" id="pwSaveModal" onclick="pwCloseSaveModal()">
-      <div class="pw-modal-box" onclick="event.stopPropagation()">
-        <div class="pw-sec-hd"><span class="pw-sec-title" style="font-size:15px;">💾 保存到我的配置夹（通用协议 v2）</span><button type="button" class="btn btn-sm" onclick="pwCloseSaveModal()">关闭</button></div>
-        ${_pwField('配置名称', '<input type="text" id="pwSaveName" placeholder="例如：我的 5090 电影 15步+超分" />')}
-        ${_pwField('备注说明（方便以后回看或分享给粉丝）', '<input type="text" id="pwSaveDesc" placeholder="例如：适合夜景人物特写，15步光影稳" />')}
-        ${_pwField('场景标签（用逗号分隔）', '<input type="text" id="pwSaveTags" placeholder="电影感, 15步渐进, 5090满血" />')}
-        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:4px;"><button type="button" class="btn" onclick="pwCloseSaveModal()">取消</button><button type="button" class="btn btn-blue" onclick="pwConfirmSavePreset()">确认保存</button></div>
-      </div>
-    </div>
-
-    <div class="pw-modal-mask hidden" id="pwEigaModal" onclick="pwCloseEigaModal()">
-      <div class="pw-modal-box" onclick="event.stopPropagation()">
-        <div class="pw-sec-hd"><span class="pw-sec-title" style="font-size:15.5px;">🎬 用这套配置，去 Eiga · 一幕 拍整部短片</span><button type="button" class="btn btn-sm" onclick="pwCloseEigaModal()">关闭</button></div>
-        <div class="pw-sec-hint" style="font-size:12.5px;color:var(--ink-2);line-height:1.6;">未检测到本机运行中的 <b>Eiga · 一幕</b>（端口 <code class="mono">18473</code>）。你的配置已遵循跨平台通用协议 v2，启动 Eiga 后可直接共享同一份 <code class="mono">studio_recipes.json</code>，把这套单镜配方放大到整部短片生产：</div>
-        <div class="pw-eiga-steps">
-          <div class="pw-eiga-step"><b>1. AI 导演拆剧本</b>一句话或小说自动拆成完整分镜表与运镜节奏。</div>
-          <div class="pw-eiga-step"><b>2. 角色三视图锁脸</b>固定全剧主角三视图、场景空镜与道具锚点。</div>
-          <div class="pw-eiga-step"><b>3. 多镜批量套用当前配方</b>一键把这套 5 槽流水线套用到几十个镜头自动跑片。</div>
-          <div class="pw-eiga-step"><b>4. OpenFilm 自动成片</b>自动配音、对齐字幕、加转场剪辑成完整成片。</div>
-        </div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;">
-          <button type="button" class="btn" onclick="pwExportCurrentJson()">📤 先导出 .tela-preset.json 备份</button>
-          <a class="btn btn-blue" href="https://eigafilm.com" target="_blank" rel="noopener noreferrer" style="text-decoration:none;">前往 Eiga · 一幕 官网 (eigafilm.com) ➔</a>
-        </div>
-      </div>
-    </div>`;
+    </section>`;
 }
 
+/* ================= NAVIGATION, PRO CAPTURE & UNIVERSAL IMPORTER ================= */
+
 export function openPresetWorkshop(preferredTask = '') {
+  _pwState.returnMode = store.mode === 'pro' ? 'pro' : 'beginner';
   _pwHydrateFromWorkspace(preferredTask || store.task);
   _pwState.open = true;
   document.getElementById('beginnerView')?.classList?.add('hidden');
@@ -788,6 +1052,7 @@ export function closePresetWorkshop(opts = {}) {
   if (!opts.skipRestoreView) {
     document.getElementById('beginnerView')?.classList?.toggle('hidden', store.mode !== 'beginner');
     document.getElementById('proView')?.classList?.toggle('hidden', store.mode !== 'pro');
+    renderBeginnerPresetDocks();
     syncLayoutStickyOffsets();
   }
 }
@@ -834,10 +1099,7 @@ export function pwMountPart(slotKey, value) {
   } else if (slotKey === 'upscale') {
     const [kind, val] = String(value).split(':');
     if (kind === 'latent') s.upscale.latent = s.upscale.latent === val ? 'off' : val;
-    else if (kind === 'pixel') {
-      s.upscale.pixel = s.upscale.pixel === val ? 'off' : val;
-      s.upscale.pixel_scale = val === 'relayvsr-x4' ? 4.0 : 2.0;
-    }
+    else if (kind === 'pixel') { s.upscale.pixel = s.upscale.pixel === val ? 'off' : val; s.upscale.pixel_scale = val === 'relayvsr-x4' ? 4.0 : 2.0; }
   } else if (slotKey === 'hardware') {
     if (value === 'auto') { s.hardware.vram_policy = 'auto'; s.hardware.refiner_residency = 'auto'; }
     else if (value === 'low_vram') { s.hardware.vram_policy = 'low_vram'; s.hardware.refiner_residency = 'host'; if (s.upscale.pixel !== 'off' && !s.upscale.pixel_tile) s.upscale.pixel_tile = 512; }
@@ -906,18 +1168,35 @@ export function pwApplyPreviewFix(idx) {
   toast('已自动修复参数冲突');
 }
 
-export function pwOpenSaveModal(editId = '') {
+export function pwOpenProCaptureModal(taskKind) {
+  _pwEnsureGlobalModals();
+  const prevMode = store.mode;
+  store.mode = 'pro';
+  _pwHydrateFromWorkspace(taskKind || store.task);
+  store.mode = prevMode;
+  _pwState.pendingOrigin = 'pro_capture';
+  pwOpenSaveModal('', '💾 打包当前专业模式全套参数为通用配置卡');
+}
+
+export function pwOpenSaveModal(editId = '', customTitle = '') {
+  _pwEnsureGlobalModals();
   _pwState.saveEditId = editId || '';
+  if (!customTitle) _pwState.pendingOrigin = editId ? (_pwGetRecipes().find(r => r.id === editId)?.origin || 'workshop') : 'workshop';
+  const titleEl = document.getElementById('pwSaveModalTitle');
+  if (titleEl) titleEl.textContent = customTitle || '💾 打包保存到我的配置夹（通用协议 v2）';
   const ex = editId ? _pwGetRecipes().find(r => r.id === editId) : null;
   const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
   if (ex) {
     setV('pwSaveName', ex.name || ''); setV('pwSaveDesc', ex.desc || '');
     setV('pwSaveTags', Array.isArray(ex.scene_tags) ? ex.scene_tags.join(', ') : '');
+    setV('pwSaveAuthor', ex.author || '');
   } else {
     const scene = _PW_SCENE_CARDS.find(c => c.id === _pwState.activeSceneId);
-    setV('pwSaveName', scene ? `${scene.title} · 我的定制` : `我的配置方案 #${_pwGetRecipes().filter(r => !r.builtin).length + 1}`);
+    const prefix = _pwState.pendingOrigin === 'pro_capture' ? '专业全套配置' : (scene ? `${scene.title} · 我的定制` : '我的配置方案');
+    setV('pwSaveName', `${prefix} #${_pwGetRecipes().filter(r => !r.builtin).length + 1}`);
     setV('pwSaveDesc', `${_pwSlotSummary('base').main} · ${_pwSlotSummary('sampling').main}`);
-    setV('pwSaveTags', _pwState.slots.hardware.vram_policy === 'low_vram' ? '小显存防爆, 稳跑' : '工坊定制, 通用协议v2');
+    setV('pwSaveTags', _pwState.pendingOrigin === 'pro_capture' ? '专业打包, 通用协议v2' : (_pwState.slots.hardware.vram_policy === 'low_vram' ? '小显存防爆, 稳跑' : '工坊定制, 通用协议v2'));
+    setV('pwSaveAuthor', '');
   }
   document.getElementById('pwSaveModal')?.classList?.remove('hidden');
 }
@@ -929,14 +1208,27 @@ export async function pwConfirmSavePreset() {
   if (!name) return toast('请先填写配置名称');
   const desc = (document.getElementById('pwSaveDesc')?.value || '').trim();
   const tagsRaw = (document.getElementById('pwSaveTags')?.value || '').trim();
+  const author = (document.getElementById('pwSaveAuthor')?.value || '').trim();
   const scene_tags = tagsRaw ? tagsRaw.split(/[,，\s]+/).map(x => x.trim()).filter(Boolean).slice(0, 8) : [];
   const compiled = _pwCompileToV2Payload();
+  const origin = _pwState.pendingOrigin || 'workshop';
   try {
-    const res = await callApiJson('/api/recipes', { method: 'POST', body: JSON.stringify({ id: _pwState.saveEditId || '', name, desc, badge: '工坊配置 v2', source: 'workshop_v2', schema_version: 2, target_task: compiled.target_task, recommended_vram_gb: compiled.recommended_vram_gb, scene_tags, slots: compiled.slots, params: compiled.params }) });
+    const res = await callApiJson('/api/recipes', {
+      method: 'POST',
+      body: JSON.stringify({
+        id: _pwState.saveEditId || '', name, desc, author, origin,
+        badge: origin === 'pro_capture' ? '专业打包 v2' : '工坊配置 v2',
+        source: origin, schema_version: 2, target_task: compiled.target_task,
+        recommended_vram_gb: compiled.recommended_vram_gb, scene_tags,
+        required_models: compiled.required_models, slots: compiled.slots, params: compiled.params,
+      }),
+    });
     store.recipes = res.recipes || []; globalThis.recipes = store.recipes;
     _pwState.activeSavedId = res.recipe?.id || ''; _pwState.activeSceneId = '';
-    pwCloseSaveModal(); renderRecipePills(); renderPresetWorkshop();
-    toast(`已保存到我的配置夹：${_pwGetI18n()?.protect?.(name) || name}`);
+    if (res.recipe && state[compiled.target_task]) state[compiled.target_task].activePreset = res.recipe;
+    pwCloseSaveModal(); renderRecipePills(); renderBeginnerPresetDocks();
+    if (_pwState.open) renderPresetWorkshop();
+    toast(`已打包保存到我的配置夹（新手模式立即可选）：${_pwGetI18n()?.protect?.(name) || name}`);
   } catch (err) { toast('保存失败：' + (err?.message || err)); }
 }
 
@@ -961,7 +1253,9 @@ export async function pwDeleteSavedRecipe(id) {
     store.recipes = res.recipes || []; globalThis.recipes = store.recipes;
     if (_pwState.activeSavedId === id) _pwState.activeSavedId = '';
     if (_pwGetStorage(_PW_DEFAULT_RECIPE_KEY) === id) _pwSetStorage(_PW_DEFAULT_RECIPE_KEY, '');
-    renderRecipePills(); renderPresetWorkshop();
+    ['video', 'swap', 'image'].forEach(k => { if (state[k]?.activePreset?.id === id) state[k].activePreset = null; });
+    renderRecipePills(); renderBeginnerPresetDocks();
+    if (_pwState.open) renderPresetWorkshop();
     toast('已删除该自定义配置');
   } catch (err) { toast(err?.message || '删除失败'); }
 }
@@ -979,8 +1273,9 @@ export function pwExportCurrentJson() {
   const scene = _PW_SCENE_CARDS.find(c => c.id === _pwState.activeSceneId);
   const saved = _pwGetRecipes().find(r => r.id === _pwState.activeSavedId);
   const name = saved?.name || scene?.title || 'Tela_Workshop_Preset';
+  const author = (document.getElementById('pwSaveAuthor')?.value || saved?.author || '').trim();
   const safeName = String(name).replace(/[\\/:*?"<>|\s]+/g, '_').slice(0, 48) || 'tela_preset';
-  _pwDownloadJsonFile(`${safeName}.tela-preset.json`, { id: saved?.id || `preset_${Date.now()}`, name, builtin: false, badge: 'Tela 分享卡 v2', source: 'tela_preset_v2', desc: saved?.desc || scene?.desc || '由 Tela Studio 配置工坊导出的全链路配置分享卡', saved_at: new Date().toISOString().slice(0, 16).replace('T', ' '), schema_version: 2, target_task: compiled.target_task, recommended_vram_gb: compiled.recommended_vram_gb, scene_tags: saved?.scene_tags || ['Tela工坊', compiled.target_task], slots: compiled.slots, params: compiled.params });
+  _pwDownloadJsonFile(`${safeName}.tela-preset.json`, { id: saved?.id || `preset_${Date.now()}`, name, author, origin: saved?.origin || 'workshop', builtin: false, badge: 'Tela 分享卡 v2', source: 'tela_preset_v2', desc: saved?.desc || scene?.desc || '由 Tela Studio 配置工坊导出的全链路配置分享卡', saved_at: new Date().toISOString().slice(0, 16).replace('T', ' '), schema_version: 2, target_task: compiled.target_task, recommended_vram_gb: compiled.recommended_vram_gb, required_models: compiled.required_models, scene_tags: saved?.scene_tags || ['Tela工坊', compiled.target_task], slots: compiled.slots, params: compiled.params });
   toast(`已导出分享卡：${safeName}.tela-preset.json`);
 }
 
@@ -992,48 +1287,142 @@ export function pwExportRecipeById(id) {
   toast(`已导出：${safeName}.tela-preset.json`);
 }
 
-export function pwTriggerImportPick() { document.getElementById('pwImportFileInput')?.click?.(); }
+/* --- Universal Importer (Tela Preset v2 + ComfyUI JSON) --- */
+
+export function pwOpenUniversalImporter(preferredTask = '') {
+  _pwEnsureGlobalModals();
+  _pwState.importTargetTask = ['video', 'swap', 'image'].includes(preferredTask) ? preferredTask : (store.task || 'video');
+  _pwState.importDraft = null;
+  const ta = document.getElementById('pwImportJsonText'); if (ta) ta.value = '';
+  const pv = document.getElementById('pwImportPreviewBox'); if (pv) pv.innerHTML = '';
+  const btn = document.getElementById('pwBtnCommitImport'); if (btn) btn.disabled = true;
+  document.getElementById('pwImportModal')?.classList?.remove('hidden');
+}
+
+export function pwCloseImportModal() { document.getElementById('pwImportModal')?.classList?.add('hidden'); }
+export function pwTriggerImportPick() { _pwEnsureGlobalModals(); document.getElementById('pwImportFileInput')?.click?.(); }
 export function pwOnImportDragOver(ev) { ev.preventDefault(); document.getElementById('pwImportDrop')?.classList?.add('is-dragover'); }
 export function pwOnImportDragLeave() { document.getElementById('pwImportDrop')?.classList?.remove('is-dragover'); }
 export function pwOnImportDrop(ev) { ev.preventDefault(); document.getElementById('pwImportDrop')?.classList?.remove('is-dragover'); const f = ev.dataTransfer?.files?.[0]; if (f) _pwReadAndImportFile(f); }
-export function pwHandleImportFile(ev) { const f = ev.target?.files?.[0]; if (f) _pwReadAndImportFile(f); if (ev.target) ev.target.value = ''; }
+export function pwOnModalImportDragOver(ev) { ev.preventDefault(); document.getElementById('pwModalImportDrop')?.classList?.add('is-dragover'); }
+export function pwOnModalImportDragLeave() { document.getElementById('pwModalImportDrop')?.classList?.remove('is-dragover'); }
+export function pwOnModalImportDrop(ev) { ev.preventDefault(); document.getElementById('pwModalImportDrop')?.classList?.remove('is-dragover'); const f = ev.dataTransfer?.files?.[0]; if (f) _pwReadAndImportFile(f, { previewInModal: true }); }
+export function pwHandleImportFile(ev) { const f = ev.target?.files?.[0]; if (f) _pwReadAndImportFile(f, { previewInModal: !document.getElementById('pwImportModal')?.classList?.contains('hidden') }); if (ev.target) ev.target.value = ''; }
 
-function _pwReadAndImportFile(file) {
+async function _pwParseRawImportText(raw, fallbackName = '导入配置') {
+  const parsed = JSON.parse(raw);
+  if (parsed && typeof parsed === 'object' && (parsed.schema_version || (parsed.params && parsed.name))) {
+    _pwHydrateFromRecipe(parsed);
+    const compiled = _pwCompileToV2Payload();
+    return {
+      kindLabel: 'Tela 通用配置卡 v2',
+      highlights: [
+        `任务：${compiled.target_task.toUpperCase()}`,
+        `底模与模式：${_pwSlotSummary('base').main}`,
+        `采样流派：${_pwSlotSummary('sampling').main}`,
+        ...(compiled.slots.upscale.latent !== 'off' || compiled.slots.upscale.pixel !== 'off' ? [`画质放大：${_pwSlotSummary('upscale').main}`] : []),
+      ],
+      saveBody: {
+        name: String(parsed.name || fallbackName).trim(),
+        desc: String(parsed.desc || '导入的配置分享卡'),
+        author: String(parsed.author || '').trim(),
+        origin: parsed.origin || 'imported',
+        badge: '导入分享卡',
+        source: 'tela_preset_v2',
+        schema_version: 2,
+        target_task: compiled.target_task,
+        recommended_vram_gb: parsed.recommended_vram_gb || compiled.recommended_vram_gb,
+        required_models: Array.isArray(parsed.required_models) ? parsed.required_models : compiled.required_models,
+        scene_tags: Array.isArray(parsed.scene_tags) ? parsed.scene_tags : ['导入配置'],
+        slots: compiled.slots,
+        params: compiled.params,
+      },
+    };
+  }
+  const comfy = await callApiJson('/api/recipes/parse-comfy', { method: 'POST', body: JSON.stringify({ raw_json: raw }) });
+  _pwHydrateFromRecipe({ name: comfy.suggested_name || fallbackName, target_task: 'video', params: comfy.params || {} });
+  const compiled = _pwCompileToV2Payload();
+  const reqModels = [...new Set([...(compiled.required_models || []), ...(comfy.params?.referenced_models || [])])];
+  return {
+    kindLabel: 'ComfyUI 工作流自动提取',
+    highlights: (comfy.highlights || []).map(h => `${h.key}：${h.value}`),
+    saveBody: {
+      name: comfy.suggested_name || fallbackName,
+      desc: '从 ComfyUI 工作流自动提取 Sigmas / Spark / LoRA 与画质参数',
+      author: '',
+      origin: 'comfyui',
+      badge: 'ComfyUI 提取',
+      source: 'comfyui',
+      schema_version: 2,
+      target_task: compiled.target_task,
+      recommended_vram_gb: compiled.recommended_vram_gb,
+      required_models: reqModels,
+      scene_tags: ['ComfyUI提取', 'Sigmas曲线'],
+      slots: compiled.slots,
+      params: compiled.params,
+    },
+  };
+}
+
+export async function pwParseImportTextarea() {
+  const raw = (document.getElementById('pwImportJsonText')?.value || '').trim();
+  if (!raw) return toast('请先粘贴 JSON 文本或拖入文件');
+  try {
+    const draft = await _pwParseRawImportText(raw, '粘贴导入配置');
+    _pwState.importDraft = draft;
+    const pv = document.getElementById('pwImportPreviewBox');
+    if (pv) {
+      pv.innerHTML = `<div class="pw-imp-preview"><strong>✓ 已识别为：${esc(draft.kindLabel)} —「${esc(draft.saveBody.name)}」</strong>${draft.highlights.slice(0, 6).map(h => `<div>• ${esc(h)}</div>`).join('')}</div>`;
+    }
+    const btn = document.getElementById('pwBtnCommitImport'); if (btn) btn.disabled = false;
+  } catch (err) {
+    toast('解析失败：' + (err?.message || '请检查是否为有效的 JSON'));
+  }
+}
+
+export async function pwCommitUniversalImport() {
+  if (!_pwState.importDraft?.saveBody) return;
+  try {
+    const res = await callApiJson('/api/recipes', { method: 'POST', body: JSON.stringify(_pwState.importDraft.saveBody) });
+    store.recipes = res.recipes || []; globalThis.recipes = store.recipes;
+    const rec = res.recipe;
+    _pwState.activeSavedId = rec?.id || '';
+    pwCloseImportModal();
+    renderRecipePills();
+    const targetT = rec?.target_task || 'video';
+    if (_pwState.open) { renderPresetWorkshop(); _pwScheduleLiveHudPreview(true); }
+    else if (store.mode === 'beginner') { pwApplyPresetToBeginner(targetT, rec.id); }
+    else { _pwHydrateFromRecipe(rec); pwApplyAndGo(); }
+    toast(`已一键导入并套用配置卡：${rec?.name || ''}`);
+  } catch (err) { toast('保存导入配置失败：' + (err?.message || err)); }
+}
+
+function _pwReadAndImportFile(file, opts = {}) {
   if (typeof FileReader !== 'function') return;
   const reader = new FileReader();
   reader.onload = async () => {
     const raw = String(reader.result || '').trim();
     if (!raw) return toast('文件内容为空');
+    const cleanName = file.name.replace(/\.tela-preset\.json$|\.json$/i, '');
+    if (opts.previewInModal) {
+      const ta = document.getElementById('pwImportJsonText'); if (ta) ta.value = raw;
+      await pwParseImportTextarea();
+      return;
+    }
     try {
-      const parsed = JSON.parse(raw);
-      let saveBody;
-      if (parsed && typeof parsed === 'object' && (parsed.schema_version || (parsed.params && parsed.name))) {
-        _pwHydrateFromRecipe(parsed);
-        const compiled = _pwCompileToV2Payload();
-        saveBody = { name: String(parsed.name || file.name.replace(/\.tela-preset\.json$|\.json$/i, '')).trim(), desc: String(parsed.desc || '导入的配置分享卡'), badge: '导入分享卡', source: 'tela_preset_v2', schema_version: 2, target_task: compiled.target_task, recommended_vram_gb: parsed.recommended_vram_gb || compiled.recommended_vram_gb, scene_tags: Array.isArray(parsed.scene_tags) ? parsed.scene_tags : ['导入配置'], slots: compiled.slots, params: compiled.params };
-      } else {
-        const comfy = await callApiJson('/api/recipes/parse-comfy', { method: 'POST', body: JSON.stringify({ raw_json: raw }) });
-        _pwHydrateFromRecipe({ name: comfy.suggested_name || file.name, target_task: 'video', params: comfy.params || {} });
-        const compiled = _pwCompileToV2Payload();
-        saveBody = { name: comfy.suggested_name || file.name.replace(/\.json$/i, ''), desc: '从 ComfyUI 工作流 JSON 自动提取', badge: 'ComfyUI导入', source: 'comfyui', schema_version: 2, target_task: compiled.target_task, recommended_vram_gb: compiled.recommended_vram_gb, scene_tags: ['ComfyUI导入'], slots: compiled.slots, params: compiled.params };
-      }
-      const res = await callApiJson('/api/recipes', { method: 'POST', body: JSON.stringify(saveBody) });
-      store.recipes = res.recipes || []; globalThis.recipes = store.recipes;
-      _pwState.activeSavedId = res.recipe?.id || '';
-      renderRecipePills(); renderPresetWorkshop(); _pwScheduleLiveHudPreview(true);
-      toast(`已一键导入配置：${res.recipe?.name || file.name}`);
+      const draft = await _pwParseRawImportText(raw, cleanName);
+      _pwState.importDraft = draft;
+      await pwCommitUniversalImport();
     } catch (err) { toast('导入失败：' + (err?.message || '请检查是否为有效的 JSON 文件')); }
   };
   reader.readAsText(file, 'utf-8');
 }
 
+/* ================= APPLY TO WORKSPACE & EIGA HANDOFF ================= */
+
 function _pwSetDomVal(id, val) { const el = document.getElementById(id); if (el && val != null) el.value = String(val); }
 
-export async function pwApplyAndGo() {
-  _pwEnforceFoolproofing();
-  const compiled = _pwCompileToV2Payload();
-  const s = _pwState.slots;
-  const targetTask = compiled.target_task;
+async function _pwSyncSettingsIfChanged(s) {
   const curCfg = _pwGetStatus()?.config || {};
   const settingsPatch = {};
   if (s.hardware.vram_policy && s.hardware.vram_policy !== curCfg.vram_policy) settingsPatch.vram_policy = s.hardware.vram_policy;
@@ -1044,18 +1433,43 @@ export async function pwApplyAndGo() {
       if (store.appStatus && updated?.config) store.appStatus.config = updated.config;
     } catch {}
   }
+}
+
+export async function pwApplyAndGo() {
+  _pwEnforceFoolproofing();
+  const compiled = _pwCompileToV2Payload();
+  const s = _pwState.slots;
+  const targetTask = compiled.target_task;
+  const keepBeginner = _pwState.returnMode === 'beginner';
+
+  await _pwSyncSettingsIfChanged(s);
+
+  const activeScene = _PW_SCENE_CARDS.find(c => c.id === _pwState.activeSceneId);
+  const activeSaved = _pwGetRecipes().find(r => r.id === _pwState.activeSavedId);
+  if (state[targetTask]) {
+    state[targetTask].activePreset = {
+      id: activeSaved?.id || activeScene?.id || `workshop_${Date.now()}`,
+      name: activeSaved?.name || activeScene?.title || '工坊定制配置',
+      icon: activeScene?.icon || '⚡',
+      desc: activeSaved?.desc || activeScene?.desc || `${_pwSlotSummary('base').main} · ${_pwSlotSummary('sampling').main}`,
+      origin: activeSaved?.origin || (activeScene ? 'builtin' : 'workshop'),
+      author: activeSaved?.author || '',
+      ...compiled,
+    };
+  }
+
   closePresetWorkshop({ skipRestoreView: true });
-  setMode('pro', false);
+  setMode(keepBeginner ? 'beginner' : 'pro', false);
   setTask(targetTask);
 
   if (targetTask === 'video') {
     if (['standard', 'multiref', 'fl2va', 'inpaint', 'extend'].includes(s.base.submode)) setVidSubmode(s.base.submode);
-    const matchedBuiltin = _PW_SCENE_CARDS.find(c => c.id === _pwState.activeSceneId)?.recipeId;
+    const matchedBuiltin = activeScene?.recipeId;
     if (matchedBuiltin && _pwGetRecipes().some(r => r.id === matchedBuiltin)) applyRecipe(matchedBuiltin, { preserveCanvas: false });
     _pwSetDomVal('pvCkpt', s.base.checkpoint || 'auto'); _pwSetDomVal('pvDitQuant', s.base.dit_quant || 'auto');
     syncVidField('aspect', s.base.aspect || '16:9'); syncVidField('mp', s.base.mp || '0.98');
     const secStr = String(s.base.seconds || 5);
-    if (['2.5', '3', '5', '10', '15', '20', '30', '45', '60', '90', '120'].includes(secStr)) onVidDurPreset('p', secStr);
+    if (['2.5', '3', '5', '10', '15', '20', '30', '45', '60', '90', '120'].includes(secStr)) onVidDurPreset(keepBeginner ? 'b' : 'p', secStr);
     else syncVidField('seconds', Number(s.base.seconds || 5));
     _pwSetDomVal('pvDwd', s.sampling.dwd_adapter || ''); refreshCompatibilitySelects();
     const loras = _pwGetStatus()?.models?.available_loras || [];
@@ -1083,18 +1497,20 @@ export async function pwApplyAndGo() {
     syncSwapField('aspect', s.base.aspect || '9:16'); syncSwapField('mp', s.base.mp || '0.98'); syncSwapField('lora', s.loras.primary || 'none'); syncSwapField('loraStr', Number(s.loras.primary_strength ?? 1.0));
     syncLatentUpscale('swap', 'latentUpscaler', s.upscale.latent || 'off'); syncChainedUpscale('swap', 'upscaler', s.upscale.pixel || 'off'); syncChainedUpscale('swap', 'tile', Number(s.upscale.pixel_tile || 0)); syncControlField('swap', 'controlnet', s.bonus.controlnet || 'off');
   }
+  renderBeginnerPresetDocks();
   schedulePreview(true);
-  toast(`⚡ 全套 5 槽配置已写入「${targetTask === 'image' ? '超清生图' : (targetTask === 'swap' ? '视频换人' : '视频生成')}」工作台，可以直接开跑！`);
+  toast(`⚡ 全套配置已装入「${targetTask === 'image' ? '超清生图' : (targetTask === 'swap' ? '视频换人' : '视频生成')}」，可以直接开跑！`);
 }
 
 export async function pwHandoffToEiga(explicitRecipeId = '') {
+  _pwEnsureGlobalModals();
   let rid = explicitRecipeId || _pwState.activeSavedId || _PW_SCENE_CARDS.find(c => c.id === _pwState.activeSceneId)?.recipeId || '';
   if (!rid) {
     try {
       const compiled = _pwCompileToV2Payload();
-      const res = await callApiJson('/api/recipes', { method: 'POST', body: JSON.stringify({ name: `工坊同步配置 ${new Date().toTimeString().slice(0, 5)}`, desc: '同步给 Eiga · 一幕 的全链路配置 v2', badge: 'Eiga同步', source: 'workshop_v2', schema_version: 2, target_task: compiled.target_task, recommended_vram_gb: compiled.recommended_vram_gb, scene_tags: ['Eiga联动'], slots: compiled.slots, params: compiled.params }) });
+      const res = await callApiJson('/api/recipes', { method: 'POST', body: JSON.stringify({ name: `工坊同步配置 ${new Date().toTimeString().slice(0, 5)}`, desc: '同步给 Eiga · 一幕 的全链路配置 v2', origin: 'workshop', badge: 'Eiga同步', source: 'workshop_v2', schema_version: 2, target_task: compiled.target_task, recommended_vram_gb: compiled.recommended_vram_gb, required_models: compiled.required_models, scene_tags: ['Eiga联动'], slots: compiled.slots, params: compiled.params }) });
       store.recipes = res.recipes || []; globalThis.recipes = store.recipes; rid = res.recipe?.id || ''; _pwState.activeSavedId = rid;
-      renderRecipePills(); renderPresetWorkshop();
+      renderRecipePills(); renderBeginnerPresetDocks(); if (_pwState.open) renderPresetWorkshop();
     } catch {}
   }
   let eigaOnline = false;
@@ -1116,19 +1532,32 @@ export async function pwHandoffToEiga(explicitRecipeId = '') {
 export function pwCloseEigaModal() { document.getElementById('pwEigaModal')?.classList?.add('hidden'); }
 
 export function initPresetWorkshop() {
+  _pwEnsureGlobalModals();
   const defId = _pwGetStorage(_PW_DEFAULT_RECIPE_KEY);
-  if (!defId) return;
-  const rec = _pwGetRecipes().find(r => r.id === defId);
-  if (rec) { _pwHydrateFromRecipe(rec); applyRecipe(rec.id, { preserveCanvas: true }); }
+  if (defId) {
+    const rec = _pwGetRecipes().find(r => r.id === defId);
+    if (rec) {
+      _pwHydrateFromRecipe(rec);
+      const t = rec.target_task || 'video';
+      if (state[t]) state[t].activePreset = rec;
+      applyRecipe(rec.id, { preserveCanvas: true });
+    }
+  }
+  renderBeginnerPresetDocks();
 }
 
 registerActions({
   openPresetWorkshop, closePresetWorkshop, togglePresetWorkshop, renderPresetWorkshop, initPresetWorkshop,
+  renderBeginnerPresetDocks, pwToggleBegPicker, pwBegSetField, pwClearBeginnerPreset, pwApplyPresetToBeginner,
+  pwOnBegDockDragOver, pwOnBegDockDragLeave, pwOnBegDockDrop,
   pwSelectSlot, pwSetTargetTask, pwSelectSceneCard, pwMountPart, pwEjectSlot, pwUpdateField,
   pwAddExtraLora, pwUpdateExtraLora, pwRemoveExtraLora, pwToggleBonusDock, pwToggleBonus,
   pwOnPartDragStart, pwOnSlotDragOver, pwOnSlotDragLeave, pwOnSlotDrop, pwApplyPreviewFix,
-  pwOpenSaveModal, pwCloseSaveModal, pwConfirmSavePreset, pwLoadSavedRecipe, pwToggleDefaultRecipe,
-  pwDeleteSavedRecipe, pwExportCurrentJson, pwExportRecipeById, pwTriggerImportPick,
+  pwOpenProCaptureModal, pwOpenSaveModal, pwCloseSaveModal, pwConfirmSavePreset,
+  pwOpenUniversalImporter, pwCloseImportModal, pwOnModalImportDragOver, pwOnModalImportDragLeave, pwOnModalImportDrop,
+  pwParseImportTextarea, pwCommitUniversalImport,
+  pwLoadSavedRecipe, pwToggleDefaultRecipe, pwDeleteSavedRecipe,
+  pwExportCurrentJson, pwExportRecipeById, pwTriggerImportPick,
   pwOnImportDragOver, pwOnImportDragLeave, pwOnImportDrop, pwHandleImportFile,
   pwApplyAndGo, pwHandoffToEiga, pwCloseEigaModal,
 });

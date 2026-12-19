@@ -1091,6 +1091,7 @@ export function setMode(m, persist = false) {
     resetSteps(task);
   }
   invokeAction('syncBeginnerRecipeSelect');
+  invokeAction('renderBeginnerPresetDocks');
   invokeAction('updateBeginnerSyncBanner');
   invokeAction('updateDialogueHint');
   invokeAction('refreshDialogueHighlights');
@@ -1123,6 +1124,7 @@ export function setTask(t) {
   mountStage();
   if (mode === 'pro') { renderProRail(); resetSteps(t); }
   syncBatchUiFromState();
+  invokeAction('renderBeginnerPresetDocks');
   invokeAction('updateBeginnerSyncBanner');
   invokeAction('updateDialogueHint');
   invokeAction('refreshDialogueHighlights');

@@ -1223,3 +1223,219 @@ html[data-theme="dark"] .pw-icon-btn.is-def {
   .pw-bonus-drawer,
   .pw-eiga-steps { grid-template-columns: 1fr; }
 }
+
+/* ============================================================================
+ * Simplified Beginner Mode: Step 1 Preset Dock + Step 3 Creative Intent Pills
+ * + Universal Importer Modal (Tela Preset v2 + ComfyUI JSON)
+ * ========================================================================== */
+.bp-dock-card {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  border: 1.5px solid var(--blue-l);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--soft) 100%);
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.bp-dock-card.is-dragover {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+}
+.bp-active-box {
+  padding: 11px 13px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(59, 130, 246, 0.36);
+  background: var(--blue-s);
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bp-active-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bp-active-title {
+  font-size: 14.5px;
+  font-weight: 800;
+  color: var(--ink);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.bp-source-badge {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  white-space: nowrap;
+}
+.bp-source-badge.origin-pro {
+  border-color: rgba(139, 92, 246, 0.45);
+  background: rgba(139, 92, 246, 0.12);
+  color: #6D28D9;
+}
+.bp-source-badge.origin-comfy {
+  border-color: rgba(16, 185, 129, 0.45);
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+html[data-theme="dark"] .bp-source-badge.origin-pro { color: #DDD6FE; }
+html[data-theme="dark"] .bp-source-badge.origin-comfy { color: #6EE7B7; }
+.bp-active-desc {
+  font-size: 12px;
+  color: var(--ink-2);
+  line-height: 1.45;
+}
+.bp-pill-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.bp-cap-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.bp-miss-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 9px;
+  border: 1px solid var(--amber-l);
+  background: var(--amber-s);
+  color: var(--amber);
+  font-size: 11.5px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+}
+.bp-miss-bar:hover {
+  border-color: var(--amber);
+}
+.bp-dock-ops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bp-picker-drawer {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+  padding-top: 4px;
+}
+.bp-mini-card {
+  text-align: left;
+  padding: 9px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  transition: 0.14s;
+  min-width: 0;
+}
+.bp-mini-card:hover {
+  border-color: var(--blue-l);
+  transform: translateY(-1px);
+}
+.bp-mini-card.active {
+  border-color: var(--blue);
+  background: var(--blue-s);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.16);
+}
+.bp-mini-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 5px;
+}
+.bp-mini-name {
+  font-size: 12px;
+  font-weight: 800;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bp-mini-sub {
+  font-size: 11px;
+  color: var(--ink-3);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bp-drop-hint {
+  font-size: 11px;
+  color: var(--ink-3);
+  text-align: center;
+  padding: 5px 8px;
+  border-radius: 8px;
+  border: 1px dashed var(--line-hover);
+  background: var(--surface);
+}
+
+/* Beginner Step 3 Simple Creative Intent Pills */
+.bp-intent-group {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.bp-intent-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+.bp-pill-btn {
+  flex: 1 1 auto;
+  min-width: 82px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+  text-align: center;
+  white-space: nowrap;
+}
+.bp-pill-btn:hover {
+  border-color: var(--blue-l);
+  color: var(--ink);
+  background: var(--surface);
+}
+.bp-pill-btn.active {
+  border-color: var(--blue);
+  background: var(--blue-s);
+  color: var(--blue);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.14);
+}
+.pw-imp-preview {
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 1px solid var(--green-l);
+  background: var(--green-s);
+  font-size: 12px;
+  color: var(--ink);
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+@media (max-width: 600px) {
+  .bp-picker-drawer { grid-template-columns: 1fr; }
+}

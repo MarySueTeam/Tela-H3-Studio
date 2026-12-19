@@ -203,23 +203,23 @@
 <main class="b-layout" id="beginnerView">
   <div class="stack">
 
-    <!-- Compact Hardware & Model Match Card -->
-    <div class="card" style="padding:12px 15px;display:flex;align-items:center;justify-content:space-between;gap:10px;">
-      <div style="min-width:0;">
-        <div style="font-size:13px;font-weight:700;" id="bMatchTitle">正在读取本机配置...</div>
-        <div class="sub" id="bMatchSub">Tela 50 层按块流式 · 小显存也能跑原版模型</div>
-      </div>
-      <button class="btn btn-sm btn-blue" onclick="openModal('modelsModal')">选 / 下模型</button>
+    <!-- Compact Hardware & Model Match Card (hidden in simplified Beginner desk; Preset Dock shows live GPU match) -->
+    <div class="card hidden" aria-hidden="true" data-beg-hidden-tech>
+      <div id="bMatchTitle">正在读取本机配置...</div>
+      <div class="sub" id="bMatchSub">Tela 50 层按块流式 · 小显存也能跑原版模型</div>
     </div>
 
     <!-- ===== BEGINNER: SWAP ===== -->
     <div id="b-swap" class="stack">
+      <div id="bPresetDock-swap"></div>
       <div class="card">
-        <div class="step-hd"><div class="step-t"><span class="step-n">1</span>选模式并上传素材</div></div>
-        <div class="seg" id="bSwapEngineSeg" style="margin-bottom:10px;">
-          <button class="seg-item active" data-val="ref2va" onclick="setSwapEngine('ref2va')">Ref2VA 经典换人</button>
-          <button class="seg-item" data-val="viggle_swap" onclick="setSwapEngine('viggle_swap')">Viggle 换人 (6步)</button>
-          <button class="seg-item" data-val="viggle_edit" onclick="setSwapEngine('viggle_edit')">Viggle 视频编辑</button>
+        <div class="step-hd"><div class="step-t"><span class="step-n">2</span>上传角色照片与原视频</div></div>
+        <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
+          <div class="seg" id="bSwapEngineSeg">
+            <button class="seg-item active" data-val="ref2va" onclick="setSwapEngine('ref2va')">Ref2VA 经典换人</button>
+            <button class="seg-item" data-val="viggle_swap" onclick="setSwapEngine('viggle_swap')">Viggle 换人 (6步)</button>
+            <button class="seg-item" data-val="viggle_edit" onclick="setSwapEngine('viggle_edit')">Viggle 视频编辑</button>
+          </div>
         </div>
         <div class="g2">
           <div class="drop" id="bSwapRoleDrop" onclick="pickFile('swapRole')">
@@ -233,25 +233,25 @@
             <div class="sub">MP4 / MOV</div>
           </div>
         </div>
-        <div id="bSwapExtraWrap" class="swap-extra-drop" style="margin-top:9px;">
-          <div class="lbl" style="margin-bottom:5px;"><span>追加参考图 / 关键帧（可选 &lt;Picture 2..7&gt;，支持拖拽多图）</span><button class="btn btn-sm" onclick="pickFile('swapExtra')">+ 追加参考图</button></div>
-          <div class="ref-list" id="bSwapExtraList"></div>
-        </div>
-        <div style="margin-top:9px;">
+        <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
+          <div id="bSwapExtraWrap" class="swap-extra-drop">
+            <div class="lbl"><span>追加参考图</span><button class="btn btn-sm" onclick="pickFile('swapExtra')">+ 追加参考图</button></div>
+            <div class="ref-list" id="bSwapExtraList"></div>
+          </div>
           <div class="refmod-bar">
             <span class="badge b-blue">RefMod</span>
-            <select id="bsRefmodSel" style="flex:1;background:var(--surface);padding:5px 8px;font-size:12px;"></select>
+            <select id="bsRefmodSel"></select>
             <button type="button" class="btn btn-sm" onclick="addRefmodFromSelect('swap','bsRefmodSel')">+ 挂载</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="openRefmodModal('swap')">新建</button>
-            <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('bsRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
+            <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('bsRefmodSel')">删除</button>
           </div>
-          <div class="pill-row" id="bsRefmodList" style="margin-top:6px;"></div>
+          <div class="pill-row" id="bsRefmodList"></div>
         </div>
       </div>
 
       <div class="card stack" style="gap:10px;">
         <div class="step-hd" style="margin-bottom:0;">
-          <div class="step-t"><span class="step-n">2</span><span id="bSwapStep2Title">告诉 AI 怎么换</span></div>
+          <div class="step-t"><span class="step-n">2</span><span id="bSwapStep2Title">告诉 AI 怎么换（可选）</span></div>
           <div style="display:flex;gap:5px;align-items:center;">
             <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('swap')">提示词参考</button>
             <button type="button" class="btn btn-sm btn-blue" id="bSwapWatchPromptBtn" onclick="aiWatchSwapPrompt(this)">AI 看片写词</button>
@@ -310,7 +310,9 @@
         </div>
       </div>
 
-      <div class="card stack" style="gap:11px;">
+      <div id="bIntentCard-swap"></div>
+      <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
+        <div class="card stack" style="gap:11px;">
         <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">3</span>画幅、时长与 LoRA</div></div>
         <div class="g2">
           <div>
@@ -411,20 +413,24 @@
           </select>
         </div>
       </div>
+      </div>
     </div>
 
     <!-- ===== BEGINNER: VIDEO GEN ===== -->
     <div id="b-video" class="stack hidden">
+      <div id="bPresetDock-video"></div>
       <div class="card">
-        <div class="step-hd"><div class="step-t"><span class="step-n">1</span>选玩法与素材</div></div>
+        <div class="step-hd">
+          <div class="step-t"><span class="step-n">2</span>上传素材（按所选配置自动匹配）</div>
+        </div>
         <div class="seg" id="bVidSubSeg" style="margin-bottom:6px;">
           <button class="seg-item active" data-val="standard" onclick="setVidSubmode('standard')">文生 / 单图</button>
-          <button class="seg-item" data-val="multiref" onclick="setVidSubmode('multiref')">多参合拍</button>
           <button class="seg-item" data-val="fl2va" onclick="setVidSubmode('fl2va')">首尾帧</button>
-          <button class="seg-item" data-val="inpaint" onclick="setVidSubmode('inpaint')">局部重绘</button>
-          <button class="seg-item" data-val="shots" onclick="setVidSubmode('shots')">故事板</button>
-          <button class="seg-item" data-val="extend" onclick="setVidSubmode('extend')">视频续写</button>
-          <button class="seg-item" data-val="dub" onclick="setVidSubmode('dub')">无损配音</button>
+          <button class="seg-item" data-val="multiref" onclick="setVidSubmode('multiref')">多图锁脸</button>
+          <button class="seg-item hidden" data-val="inpaint" onclick="setVidSubmode('inpaint')">局部重绘</button>
+          <button class="seg-item hidden" data-val="shots" onclick="setVidSubmode('shots')">故事板</button>
+          <button class="seg-item hidden" data-val="extend" onclick="setVidSubmode('extend')">视频续写</button>
+          <button class="seg-item hidden" data-val="dub" onclick="setVidSubmode('dub')">无损配音</button>
         </div>
         <div class="sub" id="bVidSubmodeHint" style="margin-bottom:8px;">适用：纯文生视频，或单张参考图延展生成（I2VA）。</div>
         <div id="bv-std-box">
@@ -518,6 +524,7 @@
             <div class="sub">无损 -c:v copy 复用原视频画面，跳过 Video VAE 解码并合成 32kHz 立体声</div>
           </div>
         </div>
+        <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
         <div id="bVidRefmodWrap" style="margin-top:8px;">
           <div class="refmod-bar">
             <span class="badge b-blue">RefMod</span>
@@ -527,6 +534,7 @@
             <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('bvRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
           </div>
           <div class="pill-row" id="bvRefmodList" style="margin-top:6px;"></div>
+        </div>
         </div>
       </div>
 
@@ -553,6 +561,8 @@
         </details>
       </div>
 
+      <div id="bIntentCard-video"></div>
+      <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
       <div class="card stack" style="gap:11px;">
         <div class="step-hd" style="margin-bottom:0;">
           <div class="step-t"><span class="step-n">3</span>画幅、时长与 LoRA</div>
@@ -668,13 +678,15 @@
           </select>
         </div>
       </div>
+      </div>
     </div>
 
     <!-- ===== BEGINNER: IMAGE GEN ===== -->
     <div id="b-image" class="stack hidden">
+      <div id="bPresetDock-image"></div>
       <div class="card">
         <div class="step-hd">
-          <div class="step-t"><span class="step-n">1</span>描述想画的内容</div>
+          <div class="step-t"><span class="step-n">2</span>描述想画的内容</div>
           <div style="display:flex;gap:5px;">
             <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('image')">提示词参考</button>
             <button class="btn btn-sm" onclick="fillImgTemplate()">摄影模板</button>
@@ -691,14 +703,16 @@
 
       <div class="card">
         <div class="step-hd">
-          <div class="step-t"><span class="step-n">2</span>参考图 / 局部重绘</div>
+          <div class="step-t"><span class="step-n">2</span>参考图（可选 · 支持锁脸或换装）</div>
           <span class="badge b-green" id="bImgEngineBadge">检测生图底座...</span>
         </div>
-        <div class="seg" id="bImgSubSeg" style="margin-bottom:9px;">
-          <button class="seg-item active" data-val="standard" onclick="setImgSubmode('standard')">文生 / 多图合拍</button>
-          <button class="seg-item" data-val="inpaint" onclick="setImgSubmode('inpaint')">局部重绘 / FaceFix</button>
+        <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
+          <div class="seg" id="bImgSubSeg">
+            <button class="seg-item active" data-val="standard" onclick="setImgSubmode('standard')">文生 / 多图合拍</button>
+            <button class="seg-item" data-val="inpaint" onclick="setImgSubmode('inpaint')">局部重绘 / FaceFix</button>
+          </div>
+          <div class="sub" id="bImgEngineNote">优先使用原生 H3-Image (4–16MP)，局部重绘自动选用 Ref2VA 底座。</div>
         </div>
-        <div class="sub" id="bImgEngineNote" style="margin:-2px 0 9px;line-height:1.45;">优先使用原生 H3-Image (4–16MP)，局部重绘自动选用 Ref2VA 底座。</div>
         <div id="bi-inp-box" class="stack hidden" style="gap:8px;margin-bottom:9px;">
           <div class="g2">
             <div class="drop" id="bImgCanvasDrop" onclick="pickFile('imgCanvas')"><div style="font-weight:600;">待修改底图 (--canvas)</div><div class="sub">PNG / JPG</div></div>
@@ -717,18 +731,20 @@
           <div class="sub">支持锁脸、换装或多人合影</div>
         </div>
         <div class="ref-list" id="bImgRefList"></div>
-        <div style="margin-top:8px;">
+        <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
           <div class="refmod-bar">
             <span class="badge b-blue">RefMod</span>
-            <select id="biRefmodSel" style="flex:1;background:var(--surface);padding:5px 8px;font-size:12px;"></select>
+            <select id="biRefmodSel"></select>
             <button type="button" class="btn btn-sm" onclick="addRefmodFromSelect('image','biRefmodSel')">+ 挂载</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="openRefmodModal('image')">新建</button>
-            <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('biRefmodSel')" title="从磁盘永久删除当前选中的 RefMod 文件">删除</button>
+            <button type="button" class="btn btn-sm" onclick="deleteSelectedRefmod('biRefmodSel')">删除</button>
           </div>
-          <div class="pill-row" id="biRefmodList" style="margin-top:6px;"></div>
+          <div class="pill-row" id="biRefmodList"></div>
         </div>
       </div>
 
+      <div id="bIntentCard-image"></div>
+      <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
       <div class="card stack" style="gap:11px;">
         <div class="step-hd" style="margin-bottom:0;">
           <div class="step-t"><span class="step-n">3</span>比例、清晰度与 LoRA</div>
@@ -803,6 +819,7 @@
             <option value="seedvr2-7b">SeedVR2 7B Sharp ×2 旗舰锐度</option>
           </select>
         </div>
+      </div>
       </div>
     </div>
 
@@ -942,8 +959,8 @@
           <div class="step-t"><span class="pipe-tag mono">01</span>流派、模型与底座</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('video')">⚡ 配置工坊</button>
-            <button class="btn btn-sm" onclick="saveCurrentAsRecipe()">存为配方</button>
-            <button class="btn btn-sm btn-blue" onclick="openModal('comfyModal')">导入 ComfyUI</button>
+            <button type="button" class="btn btn-sm btn-blue" onclick="pwOpenProCaptureModal('video')" title="把当前专业模式的完整 5 槽参数打包成通用配置卡，供新手模式一键使用或分享">💾 打包存为配置</button>
+            <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('video')">📥 导入配置 / ComfyUI</button>
             <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
           </div>
         </div>
@@ -1693,6 +1710,8 @@
           <div class="step-t"><span class="pipe-tag mono">01</span>换人 / 编辑引擎与底座</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('swap')">⚡ 配置工坊</button>
+            <button type="button" class="btn btn-sm btn-blue" onclick="pwOpenProCaptureModal('swap')" title="把当前专业换人完整参数打包成配置卡">💾 打包存为配置</button>
+            <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('swap')">📥 导入配置</button>
             <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
           </div>
         </div>
@@ -2262,6 +2281,8 @@
           <div class="step-t"><span class="pipe-tag mono">01</span>生图底座与 2D VAE</div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
             <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('image')">⚡ 配置工坊</button>
+            <button type="button" class="btn btn-sm btn-blue" onclick="pwOpenProCaptureModal('image')" title="把当前专业生图完整参数打包成配置卡">💾 打包存为配置</button>
+            <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('image')">📥 导入配置</button>
             <span class="badge b-green" id="pImgEngineBadge">检测生图底座...</span>
           </div>
         </div>
@@ -4114,6 +4135,9 @@
 
 <!-- @ Reference Autocomplete Popover -->
 <div class="ref-pop" id="refPop"></div>
+
+<!-- Global Preset Workshop Modals Host (Save / Universal Importer / Eiga Handoff) -->
+<div id="pwGlobalModalsHost"></div>
 
 <!-- Reference Image Lightbox -->
 <div class="lightbox" id="imgLightbox" onclick="closePreview()">

@@ -61,6 +61,9 @@ class PresetWorkshopTests(unittest.TestCase):
                     json={
                         "name": "Workshop 5090 Cinema",
                         "desc": "CZX 15-step + RelayVSR x2",
+                        "author": "panxxpan",
+                        "origin": "pro_capture",
+                        "required_models": ["relayvsr_x2_dit"],
                         "schema_version": 2,
                         "target_task": "video",
                         "recommended_vram_gb": 24,
@@ -75,6 +78,9 @@ class PresetWorkshopTests(unittest.TestCase):
                 self.assertEqual(r2.status_code, 200, r2.text)
                 rec2 = r2.json()["recipe"]
                 self.assertEqual(rec2["recommended_vram_gb"], 24)
+                self.assertEqual(rec2["author"], "panxxpan")
+                self.assertEqual(rec2["origin"], "pro_capture")
+                self.assertEqual(rec2["required_models"], ["relayvsr_x2_dit"])
                 self.assertEqual(rec2["scene_tags"], ["cinema", "15step"])
                 self.assertEqual(rec2["slots"]["upscale"]["pixel"], "relayvsr")
                 self.assertEqual(rec2["params"]["upscaler"], "relayvsr")
@@ -85,6 +91,27 @@ class PresetWorkshopTests(unittest.TestCase):
                 ids = [x["id"] for x in d2.json()["recipes"]]
                 self.assertNotIn(rec2["id"], ids)
                 self.assertIn(rec1["id"], ids)
+
+    def test_comfy_parser_extracts_multi_lora_and_upscalers(self):
+        import json
+        wf = json.dumps({
+            "1": {"class_type": "ManualSigmas", "inputs": {"sigmas": "1,0.9,0.7,0.4,0"}},
+            "2": {"class_type": "LoraLoaderModelOnly", "inputs": {"lora_name": "turbo_a.safetensors", "strength_model": 1.0}},
+            "3": {"class_type": "LoraLoaderModelOnly", "inputs": {"lora_name": "style_b.safetensors", "strength_model": 0.75}},
+            "4": {"class_type": "LoraLoaderModelOnly", "inputs": {"lora_name": "detail_c.safetensors", "strength_model": 0.5}},
+            "5": {"class_type": "LatentUpscaleModelLoader", "inputs": {"model_name": "minimax_h3_latent_upscaler_3d_conv_v1_bf16.safetensors"}},
+            "6": {"class_type": "RelayVSRUpscale", "inputs": {"model": "relayvsr_x2.safetensors"}},
+        })
+        with TemporaryDirectory() as td:
+            parsed = studio_app._parse_comfy_workflow_json(wf, td, 120)
+        p = parsed["params"]
+        self.assertEqual(p["lora2"], "style_b.safetensors")
+        self.assertEqual(p["lora2_strength"], 0.75)
+        self.assertEqual(len(p["extra_loras"]), 1)
+        self.assertEqual(p["extra_loras"][0]["file"], "detail_c.safetensors")
+        self.assertEqual(p["latent_upscaler"], "3d_conv_v1")
+        self.assertEqual(p["upscaler"], "relayvsr")
+        self.assertIn("turbo_a.safetensors", p["referenced_models"])
 
     def test_workshop_static_assets_and_integrity_ok(self):
         client = TestClient(studio_app.app)

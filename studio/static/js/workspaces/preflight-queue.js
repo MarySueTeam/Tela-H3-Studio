@@ -7,7 +7,7 @@ import {
   state, DEFAULT_STEP, SchemaMigrator, saveWorkspacePrefs,
 } from '../core/store-schema.js';
 import {
-  esc, numOr, toast, registerActions, _parseSizePairJs, getActiveCanvasSize, buildThumbUrl,
+  esc, numOr, toast, registerActions, invokeAction, _parseSizePairJs, getActiveCanvasSize, buildThumbUrl,
 } from '../core/binding-actions.js';
 import {
   callApiJson, fetchWithAbort, showRunningTask, callStartTaskWatch,
@@ -111,6 +111,7 @@ export async function loadRecipes() {
     const data = await callApiJson('/api/recipes');
     recipes = data.recipes || [];
     renderRecipePills();
+    invokeAction('renderBeginnerPresetDocks');
   } catch {}
 }
 
@@ -469,6 +470,64 @@ function _pqSharedLatentUpscaleFields(st) {
   };
 }
 
+function _pqResolvePresetLora(rawLora) {
+  if (!rawLora || rawLora === 'none' || rawLora === 'auto') return rawLora || 'none';
+  const loras = appStatus?.models?.available_loras || [];
+  if (rawLora === 'auto_lightx2v') return loras.find(l => l.filename.toLowerCase().includes('fl2v_turbo_8step'))?.filename || 'auto';
+  if (rawLora === 'auto_anyflow2') return loras.find(l => l.filename.toLowerCase().includes('anyflow'))?.filename || 'auto';
+  if (rawLora === 'auto_pika') return loras.find(l => l.filename.toLowerCase().includes('pika'))?.filename || 'auto';
+  return rawLora;
+}
+
+function _pqOverlayBeginnerPreset(kind, body) {
+  if (mode !== 'beginner') return body;
+  const ap = state[kind]?.activePreset;
+  const p = ap && typeof ap === 'object' ? ap.params : null;
+  if (!p || typeof p !== 'object') return body;
+  const out = { ...body };
+  if (p.checkpoint && p.checkpoint !== 'auto') out.checkpoint = p.checkpoint;
+  if (p.dit_quant) out.dit_quant = p.dit_quant;
+  if (p.lora != null) out.lora = _pqResolvePresetLora(p.lora);
+  if (p.lora_strength != null) out.lora_strength = Number(p.lora_strength);
+  if (p.upscaler != null) out.upscaler = p.upscaler;
+  if (p.upscaler_scale != null) out.upscaler_scale = Number(p.upscaler_scale);
+  if (p.upscaler_detail != null) out.upscaler_detail = Number(p.upscaler_detail);
+  if (p.upscaler_color_fix) out.upscaler_color_fix = p.upscaler_color_fix;
+  if (p.upscaler_tile != null) out.upscaler_tile = Math.round(Number(p.upscaler_tile) || 0);
+  if (p.refiner_residency) out.refiner_residency = p.refiner_residency;
+  if (p.metadata_mode) out.metadata_mode = p.metadata_mode;
+  if (Array.isArray(p.extra_loras)) out.extra_loras = p.extra_loras.filter(x => x && x.file).map(x => ({ ...x }));
+  if (kind === 'video' || kind === 'swap') {
+    if (p.lora2 != null) out.lora2 = p.lora2;
+    if (p.lora2_strength != null) out.lora2_strength = Number(p.lora2_strength);
+    if (p.sampler) out.sampler = p.sampler;
+    if (p.steps != null) out.steps = Math.round(Number(p.steps) || 0);
+    if (p.cfg != null) out.cfg = Number(p.cfg) || 1.0;
+    if (p.shift != null) out.shift = String(p.shift);
+    if (p.knots != null) out.knots = String(p.knots);
+    if (p.spark_mode) out.spark_mode = p.spark_mode;
+    if ('spark_tau' in p) out.spark_tau = p.spark_tau;
+    if ('spark_warmup' in p) out.spark_warmup = p.spark_warmup;
+    if ('spark_min_rows' in p) out.spark_min_rows = p.spark_min_rows;
+    if (p.step_cache) out.step_cache = p.step_cache;
+    if (p.spectral) out.spectral = p.spectral;
+    if (p.window_mode) out.window_mode = p.window_mode;
+    if (p.latent_upscaler != null) out.latent_upscaler = p.latent_upscaler;
+    if (p.latent_upscaler_mode) out.latent_upscaler_mode = p.latent_upscaler_mode;
+    if (p.latent_upscaler_scale != null) out.latent_upscaler_scale = Number(p.latent_upscaler_scale) || 2;
+    if (p.latent_upscaler_denoise != null) out.latent_upscaler_denoise = Number(p.latent_upscaler_denoise);
+    if (p.mp) out.mp = String(p.mp);
+    if (kind === 'video' && p.dwd_adapter != null) out.dwd_adapter = p.dwd_adapter;
+    if (kind === 'swap' && p.swap_engine) out.swap_engine = p.swap_engine;
+  } else if (kind === 'image') {
+    if (p.megapixels) out.megapixels = String(p.megapixels);
+    if (p.steps != null) out.steps = Math.round(Number(p.steps) || 0);
+    if (p.cfg != null) out.cfg = Number(p.cfg) || 1.0;
+    if (p.sampler) out.sampler = p.sampler;
+  }
+  return out;
+}
+
 function _pqSharedV0521Fields(pfx, isPro) {
   return {
     guidance: isPro ? (document.getElementById(pfx + 'Guidance')?.value?.trim() || '') : '',
@@ -548,7 +607,7 @@ function _pqBuildSwapPayload(forSubmit = false) {
     expert_override: isPro && expertOverride
   };
   if (!forSubmit) body.clip_duration = clipDur;
-  return body;
+  return _pqOverlayBeginnerPreset('swap', body);
 }
 
 export function buildSwapPayload(forSubmit = false) {
@@ -614,7 +673,7 @@ function _pqBuildVideoPayload(forSubmit = false) {
         return copy;
       })
     : [];
-  return {
+  return _pqOverlayBeginnerPreset('video', {
     checkpoint: ckptVal,
     lora: state.video.lora, lora_strength: state.video.loraStr,
     lora_mode: isPro ? document.getElementById('pvLoraMode').value : 'auto',
@@ -698,7 +757,7 @@ function _pqBuildVideoPayload(forSubmit = false) {
     ..._pqSharedV0521Fields('pv', isPro),
     extra_args: isPro ? document.getElementById('pvExtra').value : '',
     expert_override: isPro && expertOverride
-  };
+  });
 }
 
 export function buildVideoPayload(forSubmit = false) {
@@ -709,7 +768,7 @@ function _pqBuildImagePayload() {
   const isPro = mode === 'pro';
   const imgSub = state.image.submode || 'standard';
   const isImgInpaint = imgSub === 'inpaint';
-  return {
+  return _pqOverlayBeginnerPreset('image', {
     image_submode: imgSub,
     checkpoint: isPro ? document.getElementById('piCkpt').value : 'auto',
     lora: state.image.lora, lora_strength: state.image.loraStr,
@@ -743,7 +802,7 @@ function _pqBuildImagePayload() {
     ..._pqSharedV0521Fields('pi', isPro),
     extra_args: isPro ? document.getElementById('piExtra').value : '',
     expert_override: isPro && expertOverride
-  };
+  });
 }
 
 function _pqValidateSwap() {

@@ -327,6 +327,9 @@ class SaveRecipeReq(MigratedModel):
     recommended_vram_gb: int = 12
     scene_tags: list[str] = Field(default_factory=list)
     slots: dict[str, Any] = Field(default_factory=dict)
+    author: str = ""
+    origin: str = ""
+    required_models: list[str] = Field(default_factory=list)
 
 
 class PromptItemReq(MigratedModel):

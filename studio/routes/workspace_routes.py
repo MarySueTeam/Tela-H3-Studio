@@ -277,12 +277,18 @@ def api_save_recipe(req: SaveRecipeReq) -> dict[str, Any]:
     rec_vram = max(8, min(32, rec_vram))
     scene_tags = [str(t).strip()[:24] for t in (req.scene_tags or []) if str(t).strip()][:8]
     slots_payload = req.slots if isinstance(req.slots, dict) else {}
+    author = str(req.author or "").strip()[:36]
+    origin = str(req.origin or req.source or "custom").strip()[:24]
+    required_models = [str(m).strip()[:120] for m in (req.required_models or []) if str(m).strip()][:16]
     entry = {
         "id": rid,
         "name": name,
         "builtin": False,
         "badge": req.badge.strip() or "已保存配方",
         "source": req.source or "custom",
+        "author": author,
+        "origin": origin,
+        "required_models": required_models,
         "desc": req.desc.strip() or "用户自定义/工作流导入采样配方",
         "saved_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
         "schema_version": 2 if int(req.schema_version or 2) >= 2 else 1,

@@ -177,6 +177,12 @@ def _parse_comfy_workflow_json(raw_json: str, models_dir: str = "", gpu_cc: int 
         "prefer_role": "fl2va",
         "lora": "none",
         "lora_strength": 1.0,
+        "lora2": "",
+        "lora2_strength": 0.8,
+        "extra_loras": [],
+        "latent_upscaler": "off",
+        "upscaler": "off",
+        "referenced_models": [],
         "sampler": "euler",
         "steps": 15,
         "cfg": 1.0,
@@ -300,7 +306,9 @@ def _parse_comfy_workflow_json(raw_json: str, models_dir: str = "", gpu_cc: int 
                 extracted["shift"] = f"{float(sval):g}/3"
                 highlights.append({"key": "Shift 偏移", "value": extracted["shift"]})
 
-    # 4. UNETLoader & LoRA & CLIPLoader
+    # 4. UNETLoader & Multi-LoRA & CLIPLoader & Upscaler hints
+    found_loras: list[tuple[str, str | None, float]] = []
+    referenced_models: list[str] = []
     for nid, n in nodes.items():
         ct = n.get("class_type")
         inp = n.get("inputs") or {}
@@ -328,14 +336,10 @@ def _parse_comfy_workflow_json(raw_json: str, models_dir: str = "", gpu_cc: int 
                 lstr_val = 1.0
             if lname and lstr_val > 0.0:
                 matched_l = installed_loras.get(raw_l.lower()) or installed_loras.get(lname.lower())
-                if matched_l:
-                    extracted["lora"] = matched_l
-                else:
-                    # Never silently attach an auto distillation LoRA onto a 10+ step native Sigmas workflow!
-                    extracted["lora"] = "none" if (extracted.get("knots") and extracted.get("steps", 0) >= 10) else "auto"
-                    mapped_notes.append(f"工作流引用 LoRA `{lname}` 本机未安装，已设为 {extracted['lora']}")
-                extracted["lora_strength"] = lstr_val
-                highlights.append({"key": "加速 LoRA", "value": f"{lname} (强度 {extracted['lora_strength']})"})
+                found_loras.append((lname, matched_l, lstr_val))
+                if lname not in referenced_models:
+                    referenced_models.append(lname)
+                highlights.append({"key": "加速 LoRA", "value": f"{lname} ({lstr_val})"})
             elif lname and lstr_val <= 0.0:
                 ignored_notes.append(f"已忽略强度为 0 的旁路 LoRA `{lname}`")
         elif ct == "CLIPLoader":
@@ -349,6 +353,43 @@ def _parse_comfy_workflow_json(raw_json: str, models_dir: str = "", gpu_cc: int 
                 else:
                     extracted["text_encoder"] = ""
                     mapped_notes.append(f"工作流使用了 `{cname}`，本机暂未安装该变体，将使用默认 Qwen3-VL 编码器")
+        # Detect Tela-native upscalers in workflow nodes
+        blob = " ".join([str(ct or "")] + [str(v) for v in inp.values() if isinstance(v, str)]).lower()
+        if "3d_conv" in blob and extracted["latent_upscaler"] == "off":
+            extracted["latent_upscaler"] = "3d_conv_v1"
+            referenced_models.append("latent_upscaler_3d_conv")
+            highlights.append({"key": "潜空间二采", "value": "3D-Conv v1"})
+        elif ("lms_v0.1" in blob or "upscaler_lms" in blob) and extracted["latent_upscaler"] == "off":
+            extracted["latent_upscaler"] = "lms_v01"
+            referenced_models.append("latent_upscaler_lms_v01")
+            highlights.append({"key": "潜空间二采", "value": "LMS v0.1"})
+        if "relayvsr" in blob and extracted["upscaler"] == "off":
+            extracted["upscaler"] = "relayvsr-x4" if "x4" in blob else "relayvsr"
+            referenced_models.append("relayvsr_x4_dit" if extracted["upscaler"] == "relayvsr-x4" else "relayvsr_x2_dit")
+            highlights.append({"key": "高清超分", "value": extracted["upscaler"]})
+        elif "seedvr2" in blob and extracted["upscaler"] == "off":
+            extracted["upscaler"] = "seedvr2-7b" if "7b" in blob else "seedvr2-3b"
+            referenced_models.append("seedvr2_7b_sharp_dit" if extracted["upscaler"] == "seedvr2-7b" else "seedvr2_3b_dit")
+            highlights.append({"key": "高清超分", "value": extracted["upscaler"]})
+
+    if found_loras:
+        first_name, first_match, first_str = found_loras[0]
+        if first_match:
+            extracted["lora"] = first_match
+        else:
+            extracted["lora"] = "none" if (extracted.get("knots") and extracted.get("steps", 0) >= 10) else "auto"
+            mapped_notes.append(f"工作流引用 LoRA `{first_name}` 本机未安装，已设为 {extracted['lora']}")
+        extracted["lora_strength"] = first_str
+        if len(found_loras) >= 2:
+            sec_name, sec_match, sec_str = found_loras[1]
+            extracted["lora2"] = sec_match or sec_name
+            extracted["lora2_strength"] = sec_str
+        if len(found_loras) >= 3:
+            extracted["extra_loras"] = [
+                {"file": m or nm, "strength": st, "mode": "auto"}
+                for nm, m, st in found_loras[2:]
+            ]
+    extracted["referenced_models"] = referenced_models
 
     # 5. Resolution, Duration, Seed & optional Prompt
     for nid, n in nodes.items():
