@@ -194,7 +194,7 @@ function _bwRenderPresetCard(t, item, isCustom, gpu) {
         ${miss ? '<span class="bw-row-miss">⚠ 缺权重</span>' : ''}
       </div>
     </div>
-    <div class="bw-pcard-title">${esc(title)}</div>
+    <div class="bw-pcard-title" title="${esc(title)}">${esc(title)}</div>
     <div class="bw-pcard-desc">${esc(desc)}</div>
     <div class="bw-pcard-foot">
       <span class="bw-pcard-prep">${esc(prep)}</span>
@@ -214,7 +214,7 @@ function _bwRenderRail(t) {
   const miss = ap ? pwCheckPresetMissing(ap) : null;
   const om = ap ? pwOriginMeta(ap) : null;
 
-  rail.innerHTML = `
+  rail.innerHTML = `<div class="bw-rail-sticky">
     <div class="bw-rail-head">
       <span class="bw-rail-cap">创作管线</span>
       <span class="bw-rail-task">${esc(_bwTaskLabel(t))}</span>
@@ -247,7 +247,8 @@ function _bwRenderRail(t) {
     ${isWiz ? `<div class="bw-rail-nav">
       <button type="button" class="btn btn-sm" ${curIdx <= 0 ? 'disabled' : ''} onclick="pwWizPrev('${t}')">← 上一步</button>
       <button type="button" class="btn btn-sm btn-blue" ${curIdx >= steps.length - 1 ? 'disabled' : ''} onclick="pwWizNext('${t}')">下一步 ➔</button>
-    </div>` : `<button type="button" class="btn btn-sm" style="width:100%;" onclick="bwScrollToGallery()">↓ 查看下方超分结果墙</button>`}`;
+    </div>` : `<button type="button" class="btn btn-sm" style="width:100%;margin-top:auto;" onclick="bwScrollToGallery()">↓ 查看下方超分结果墙</button>`}
+  </div>`;
 }
 
 function _bwRenderIntentCard(t, stepNum) {
