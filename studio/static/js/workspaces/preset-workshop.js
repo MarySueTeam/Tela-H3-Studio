@@ -463,7 +463,7 @@ function _pwEnsureGlobalModals() {
   host.innerHTML = `
     <div class="pw-modal-mask hidden" id="pwSaveModal" onclick="pwCloseSaveModal()">
       <div class="pw-modal-box" onclick="event.stopPropagation()">
-        <div class="pw-sec-hd"><span class="pw-sec-title" id="pwSaveModalTitle" style="font-size:15px;">💾 打包保存到我的配置夹（通用协议 v2）</span><button type="button" class="btn btn-sm" onclick="pwCloseSaveModal()">关闭</button></div>
+        <div class="pw-sec-hd"><span class="pw-sec-title" id="pwSaveModalTitle" style="font-size:15px;">💾 保存到配置中心（通用协议 v2）</span><button type="button" class="btn btn-sm" onclick="pwCloseSaveModal()">关闭</button></div>
         ${_pwField('配置名称', '<input type="text" id="pwSaveName" placeholder="例如：我的 5090 电影 15步+超分" />')}
         ${_pwField('备注说明（方便以后回看或分享给粉丝）', '<input type="text" id="pwSaveDesc" placeholder="例如：适合夜景人物特写，15步光影稳" />')}
         <div class="pw-knobs-grid">
@@ -762,15 +762,25 @@ function _pwRenderHudInner() {
       <div class="pw-sec-hint">按当前显卡档位、步数、画幅与放大链路估算，实际速度随提示词长度与系统负载浮动。</div>
     </div>
     <div class="pw-hud-actions">
-      <button type="button" class="pw-btn-apply" onclick="pwApplyAndGo()">⚡ 套用配置并去生成</button>
+      <button type="button" class="pw-btn-apply" onclick="pwApplyAndGo()">⚡ 套用此配置并去生成</button>
       <div class="pw-hud-sub-actions">
-        <button type="button" class="btn" onclick="pwOpenSaveModal()">💾 保存到我的配置</button>
+        <button type="button" class="btn" onclick="pwOpenSaveModal()">💾 保存到配置中心</button>
         <button type="button" class="btn" onclick="pwExportCurrentJson()">📤 导出分享卡 (.json)</button>
       </div>
     </div>`;
 }
 
 function _pwUpdateHudDom() { const hud = document.getElementById('pwHudCard'); if (hud) hud.innerHTML = _pwRenderHudInner(); }
+
+function _pwAllBuiltinTemplates() {
+  return [..._PW_SCENE_CARDS, ...(_PW_EXTRA_TASK_CARDS.swap || []), ...(_PW_EXTRA_TASK_CARDS.image || [])];
+}
+
+function _pwTaskMeta(t) {
+  if (t === 'swap') return { key: 'swap', icon: '🎭', title: '视频换人', desc: 'Ref2VA / Viggle 换人与视频编辑流水线' };
+  if (t === 'image') return { key: 'image', icon: '🖼️', title: '超清生图', desc: '原生 H3-Image 2K–5K 大图与局部重绘流水线' };
+  return { key: 'video', icon: '🎬', title: '视频生成', desc: '文生 / 单图 / 首尾帧 / 多图锁脸视频流水线' };
+}
 
 export function renderPresetWorkshop() {
   _pwEnsureGlobalModals();
@@ -780,18 +790,25 @@ export function renderPresetWorkshop() {
   const gpu = _pwDetectGpuTier();
   const s = _pwState.slots;
   const t = s.base.target_task || 'video';
-  const customs = _pwGetRecipes().filter(r => !r.builtin);
+  const tMeta = _pwTaskMeta(t);
+  const taskCustoms = _pwGetRecipes().filter(r => !r.builtin && (r.target_task || 'video') === t);
+  const taskTemplates = pwGetSceneCards(t);
   const defId = _pwGetStorage(_PW_DEFAULT_RECIPE_KEY) || '';
   const selMeta = _PW_SLOTS_META.find(m => m.key === _pwState.selectedSlot) || _PW_SLOTS_META[0];
   const bonusCnt = (s.bonus.controlnet && s.bonus.controlnet !== 'off' ? 1 : 0) + (s.bonus.refmod ? 1 : 0) + (s.bonus.inpaint ? 1 : 0) + (s.bonus.extend ? 1 : 0);
+  const activeSaved = taskCustoms.find(r => r.id === _pwState.activeSavedId) || _pwGetRecipes().find(r => r.id === _pwState.activeSavedId);
+  const activeTpl = taskTemplates.find(c => c.id === _pwState.activeSceneId);
+  const editingLabel = activeSaved
+    ? `正在编辑：${activeSaved.name}`
+    : (activeTpl ? `正在查看模板：${activeTpl.icon || ''} ${activeTpl.title}` : `正在新建：${tMeta.title}自定义配置`);
 
   root.innerHTML = `
     <section class="pw-header-bar">
       <div class="pw-head-l">
         <div class="pw-title-badge" data-i18n-skip>⚡</div>
         <div>
-          <div class="pw-head-title">Tela Studio 配置工坊</div>
-          <div class="pw-head-sub">小白点大卡 3 秒装好整条流水线 · 老手点/拖 5 大插槽精准控画质，一套配置全平台通用</div>
+          <div class="pw-head-title">配置工坊 · 配置中心</div>
+          <div class="pw-head-sub">先选任务类型，再按步骤插槽装配整条流水线；保存后自动同步到新手模式配置清单</div>
         </div>
         <div class="pw-gpu-pill" title="${esc(gpu.shortHint)}"><span>🩺 显卡体检：</span><span class="pw-gpu-tier">${esc(gpu.badge)}</span></div>
       </div>
@@ -801,74 +818,125 @@ export function renderPresetWorkshop() {
       </div>
     </section>
 
-    <section class="pw-top-grid">
-      <div class="pw-panel-card">
-        <div class="pw-sec-hd"><span class="pw-sec-title">🚀 新手一键场景大卡（点一张，自动填满 5 大插槽）</span><span class="pw-sec-hint">${esc(gpu.shortHint)}</span></div>
-        <div class="pw-scene-grid">${_PW_SCENE_CARDS.map(card => {
-          const isRec = card.tiers.includes(gpu.tier);
-          const isAct = _pwState.activeSceneId === card.id;
-          return `<button type="button" class="pw-scene-card ${isAct ? 'active' : ''} ${isRec ? 'is-gpu-rec' : ''}" onclick="pwSelectSceneCard('${esc(card.id)}')"><div class="pw-scene-top"><span class="pw-scene-name">${esc(card.icon)} ${esc(card.title)}</span>${isRec ? '<span class="pw-gpu-rec-badge">★ 你的显卡首选推荐</span>' : ''}</div><div class="pw-scene-desc">${esc(card.desc)}</div><div class="pw-scene-meta">${card.chips.map(ch => `<span class="pw-chip">${esc(ch)}</span>`).join('')}</div></button>`;
-        }).join('')}</div>
+    <section class="pw-task-hero-wrap">
+      <div class="pw-sec-hd" style="margin-bottom:8px;">
+        <span class="pw-sec-title">第一步 · 选择要配置的任务类型</span>
+        <span class="pw-sec-hint">切换后，下方配置库与 5 大流水线插槽会自动对齐该任务</span>
       </div>
-
-      <div class="pw-panel-card">
-        <div class="pw-sec-hd"><span class="pw-sec-title">📁 我的配置夹 (${customs.length})</span><button type="button" class="btn btn-sm btn-blue" onclick="pwOpenSaveModal()">+ 存为新配置</button></div>
-        <div class="pw-folder-list">${customs.length ? customs.map(r => {
-          const isDef = defId === r.id;
-          const om = _pwOriginMeta(r);
-          const tags = Array.isArray(r.scene_tags) && r.scene_tags.length ? r.scene_tags.join(' · ') : (r.desc || '自定义全链路配置');
-          return `<div class="pw-saved-item ${_pwState.activeSavedId === r.id ? 'active' : ''}"><div class="pw-saved-main" onclick="pwLoadSavedRecipe('${esc(r.id)}')"><div class="pw-saved-title"><span>${isDef ? '★ ' : ''}${esc(r.name)}</span><span class="bp-source-badge ${om.cls}">${esc(om.label)}</span></div><div class="pw-saved-sub">${esc(r.author ? `${r.author} · ${tags}` : tags)}</div></div><div class="pw-saved-ops"><button type="button" class="pw-icon-btn ${isDef ? 'is-def' : ''}" title="设为启动默认配置" onclick="pwToggleDefaultRecipe('${esc(r.id)}')">${isDef ? '★默认' : '设默认'}</button><button type="button" class="pw-icon-btn" title="重命名与备注" onclick="pwOpenSaveModal('${esc(r.id)}')">编辑</button><button type="button" class="pw-icon-btn" title="导出分享给粉丝" onclick="pwExportRecipeById('${esc(r.id)}')">导出</button><button type="button" class="pw-icon-btn" title="带此配置去 Eiga 拍短片" onclick="pwHandoffToEiga('${esc(r.id)}')">Eiga</button><button type="button" class="pw-icon-btn danger" title="删除此配置" onclick="pwDeleteSavedRecipe('${esc(r.id)}')">删</button></div></div>`;
-        }).join('') : '<div class="pw-folder-empty">还没有保存过自定义配置。<br/>调好下面插槽后点「保存到我的配置」，或从专业模式点「打包存为配置」，也可直接拖入 <b>.tela-preset.json</b> / ComfyUI JSON。</div>'}</div>
-        <div class="pw-import-drop" id="pwImportDrop" ondragover="pwOnImportDragOver(event)" ondragleave="pwOnImportDragLeave(event)" ondrop="pwOnImportDrop(event)" onclick="pwOpenUniversalImporter('${t}')"><span>📥 拖入或粘贴 <b>.tela-preset.json</b> / <b>ComfyUI JSON</b> 一键导入</span><span class="btn btn-sm">打开导入器</span></div>
+      <div class="pw-task-hero" role="tablist" aria-label="选择任务类型">
+        ${['swap', 'video', 'image'].map(k => {
+          const m = _pwTaskMeta(k);
+          const isAct = t === k;
+          const cnt = _pwGetRecipes().filter(r => !r.builtin && (r.target_task || 'video') === k).length + pwGetSceneCards(k).length;
+          return `<button type="button" role="tab" aria-selected="${isAct ? 'true' : 'false'}" class="pw-task-card ${isAct ? 'active' : ''}" onclick="pwSetTargetTask('${k}')">
+            <span class="pw-task-ico">${m.icon}</span>
+            <span class="pw-task-body">
+              <span class="pw-task-title"><span>${esc(m.title)}</span>${isAct ? '<span class="pw-task-badge">✓ 当前</span>' : `<span class="pw-task-cnt">${cnt} 套</span>`}</span>
+              <span class="pw-task-desc">${esc(m.desc)}</span>
+            </span>
+          </button>`;
+        }).join('')}
       </div>
     </section>
 
-    <section class="pw-board-shell">
-      <div class="pw-board-hd">
-        <div style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">
-          <div class="pw-task-seg" role="tablist" aria-label="流水线类型">
-            <button type="button" class="pw-task-pill ${t === 'video' ? 'active' : ''}" onclick="pwSetTargetTask('video')">🎬 视频生成</button>
-            <button type="button" class="pw-task-pill ${t === 'image' ? 'active' : ''}" onclick="pwSetTargetTask('image')">🖼️ 超清生图</button>
-            <button type="button" class="pw-task-pill ${t === 'swap' ? 'active' : ''}" onclick="pwSetTargetTask('swap')">🎭 视频换人</button>
-          </div>
-          <div class="pw-board-legend">
-            <span><i class="pw-leg-dot on"></i>彩色发光 = 已插好通电</span>
-            <span><i class="pw-leg-dot off"></i>深凹虚线 = 空槽直跳过</span>
-            <span><i class="pw-leg-dot warn"></i>琥珀提醒 = 缺权重/防呆保护</span>
+    <section class="pw-center-grid">
+      <aside class="pw-panel-card pw-library-col">
+        <div class="pw-lib-head">
+          <span class="pw-sec-title">${tMeta.icon} ${esc(tMeta.title)} · 配置库</span>
+          <div class="pw-lib-head-ops">
+            <button type="button" class="btn btn-sm btn-blue" onclick="pwCreateBlankPreset()">+ 新建</button>
+            <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('${t}')">📥 导入</button>
           </div>
         </div>
-        <button type="button" class="pw-bonus-toggle ${_pwState.bonusOpen ? 'open' : ''}" onclick="pwToggleBonusDock()"><span>${_pwState.bonusOpen ? '▾ 收起' : '+ Bonus 外挂扩展坞'}</span>${bonusCnt ? `<span class="pw-chip" style="background:#0284C7;border-color:#38BDF8;color:#fff;">已挂 ${bonusCnt}</span>` : ''}</button>
-      </div>
-      ${_pwState.guardNotices.length ? `<div class="pw-guard-banner"><span>🛡️ 防呆联动保护：</span><span>${esc(_pwState.guardNotices.join(' '))}</span></div>` : ''}
-      <div class="pw-board-stage">
-        ${_pwRenderEnergyConduits()}
-        <div class="pw-slots-row">${_PW_SLOTS_META.map(meta => {
-          const mounted = _pwIsSlotMounted(meta.key);
-          const sum = _pwSlotSummary(meta.key);
-          const miss = _pwCheckSlotMissing(meta.key);
-          return `<div class="pw-slot ${mounted ? 'is-mounted' : 'is-empty'} ${_pwState.selectedSlot === meta.key ? 'is-selected' : ''} ${_pwState.snapSlot === meta.key ? 'is-snap' : ''}" data-slot="${esc(meta.key)}" onclick="pwSelectSlot('${esc(meta.key)}')" ondragover="pwOnSlotDragOver(event,'${esc(meta.key)}')" ondragleave="pwOnSlotDragLeave(event)" ondrop="pwOnSlotDrop(event,'${esc(meta.key)}')">
-            <div class="pw-slot-hd"><span class="pw-slot-k"><span class="pw-led"></span>槽 ${esc(meta.num)} ${esc(meta.title)}</span><div style="display:flex;align-items:center;gap:4px;"><span class="pw-slot-state-tag">${mounted ? '已通电' : '空槽'}</span>${(!meta.required && mounted) ? `<button type="button" class="pw-slot-eject" title="拔下此模块" onclick="event.stopPropagation();pwEjectSlot('${esc(meta.key)}')">✕</button>` : ''}</div></div>
-            <div class="pw-slot-main">${esc(sum.main)}</div>
-            <div class="pw-slot-sub">${esc(sum.sub)}</div>
-            ${sum.chips.length ? `<div class="pw-slot-chips">${sum.chips.map(c => `<span class="pw-slot-chip mono">${esc(c)}</span>`).join('')}</div>` : ''}
-            ${miss ? `<button type="button" class="pw-miss-chip" onclick="event.stopPropagation();openModelsHighlight('${esc(miss.pkgId)}')">⚠ ${esc(miss.label)}</button>` : ''}
-          </div>`;
-        }).join('')}</div>
-      </div>
-      ${_pwState.bonusOpen ? `<div class="pw-bonus-drawer">
-        <div class="pw-bonus-card ${s.bonus.controlnet && s.bonus.controlnet !== 'off' ? 'is-on' : ''}" onclick="pwToggleBonus('controlnet')"><div class="pw-bonus-card-hd"><span>🦴 ControlNet 骨骼/深度控动作</span><span>${s.bonus.controlnet && s.bonus.controlnet !== 'off' ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">挂上 Fun ControlNet-Union v2，用深度图或骨骼动画精准锁定动作构图。</div></div>
-        <div class="pw-bonus-card ${s.bonus.refmod ? 'is-on' : ''}" onclick="pwToggleBonus('refmod')"><div class="pw-bonus-card-hd"><span>🎭 RefMod 参考图修饰</span><span>${s.bonus.refmod ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">启用固定角色/物体修饰锚点，让多镜头主体长相与道具高度一致。</div></div>
-        <div class="pw-bonus-card ${s.bonus.inpaint ? 'is-on' : ''}" onclick="pwToggleBonus('inpaint')"><div class="pw-bonus-card-hd"><span>🖌️ 局部重绘 / 视频换人</span><span>${s.bonus.inpaint ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">一键切入遮罩局部重绘模式，定点修改画面人物服装或瑕疵区域。</div></div>
-        <div class="pw-bonus-card ${s.bonus.extend ? 'is-on' : ''}" onclick="pwToggleBonus('extend')"><div class="pw-bonus-card-hd"><span>🎞️ 尾帧故事续拍 (Extend)</span><span>${s.bonus.extend ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">接续已有视频尾帧无缝延展剧情，把短镜头接成长故事片段。</div></div>
-      </div>` : ''}
-    </section>
 
-    <section class="pw-bottom-zone">
-      <div class="pw-panel-card">
-        <div class="pw-sec-hd"><span class="pw-sec-title" style="color:${esc(selMeta.accent)};">🧩 当前正在定制：槽 ${esc(selMeta.num)} · ${esc(selMeta.title)}</span><span class="pw-sec-hint">支持往上拖入插槽，或直接单击卡片快速装卸</span></div>
-        ${_pwRenderPartsBin()}
+        <div class="pw-lib-section">
+          <div class="pw-lib-cap">我保存的配置 (${taskCustoms.length})</div>
+          <div class="pw-lib-list">${taskCustoms.length ? taskCustoms.map(r => {
+            const isDef = defId === r.id;
+            const om = _pwOriginMeta(r);
+            const tags = Array.isArray(r.scene_tags) && r.scene_tags.length ? r.scene_tags.join(' · ') : (r.desc || '自定义全链路配置');
+            return `<div class="pw-lib-item ${_pwState.activeSavedId === r.id ? 'active' : ''}">
+              <div class="pw-lib-main" onclick="pwLoadSavedRecipe('${esc(r.id)}')">
+                <div class="pw-lib-title"><span>${isDef ? '★ ' : ''}${esc(r.name)}</span><span class="bp-source-badge ${om.cls}">${esc(om.label)}</span></div>
+                <div class="pw-lib-sub">${esc(r.author ? `${r.author} · ${tags}` : tags)}</div>
+              </div>
+              <div class="pw-lib-ops">
+                <button type="button" class="pw-icon-btn ${isDef ? 'is-def' : ''}" title="设为启动默认配置" onclick="pwToggleDefaultRecipe('${esc(r.id)}')">${isDef ? '★默认' : '设默认'}</button>
+                <button type="button" class="pw-icon-btn" title="重命名与备注" onclick="pwOpenSaveModal('${esc(r.id)}')">改名</button>
+                <button type="button" class="pw-icon-btn" title="导出分享卡" onclick="pwExportRecipeById('${esc(r.id)}')">导出</button>
+                <button type="button" class="pw-icon-btn danger" title="删除此配置" onclick="pwDeleteSavedRecipe('${esc(r.id)}')">删</button>
+              </div>
+            </div>`;
+          }).join('') : `<div class="pw-folder-empty">暂无${esc(tMeta.title)}自定义配置。<br/>可从下方选一套内置模板微调，或点「+ 新建」从头搭，保存后会出现在这里。</div>`}</div>
+        </div>
+
+        <div class="pw-lib-section">
+          <div class="pw-lib-cap">系统内置模板 (${taskTemplates.length})</div>
+          <div class="pw-lib-list">${taskTemplates.map(card => {
+            const isRec = (card.tiers || []).includes(gpu.tier);
+            const isAct = _pwState.activeSceneId === card.id;
+            return `<button type="button" class="pw-tpl-item ${isAct ? 'active' : ''}" onclick="pwSelectSceneCard('${esc(card.id)}')">
+              <div class="pw-lib-title"><span>${esc(card.icon || '⚡')} ${esc(card.title)}</span>${isRec ? '<span class="pw-gpu-rec-badge">★ 推荐</span>' : ''}</div>
+              <div class="pw-lib-sub">${esc(card.desc || '')}</div>
+            </button>`;
+          }).join('')}</div>
+        </div>
+
+        <div class="pw-import-drop" id="pwImportDrop" ondragover="pwOnImportDragOver(event)" ondragleave="pwOnImportDragLeave(event)" ondrop="pwOnImportDrop(event)" onclick="pwOpenUniversalImporter('${t}')">
+          <span>📥 拖入 <b>.tela-preset.json</b> / <b>ComfyUI JSON</b></span>
+          <span class="sub">一键导入</span>
+        </div>
+        <div class="pw-lib-note">💡 保存后的配置会自动同步到「新手模式」的配置清单中。</div>
+      </aside>
+
+      <div class="pw-workbench-col">
+        <section class="pw-board-shell">
+          <div class="pw-board-hd">
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <span class="pw-board-step-title">第二步 · 装配流水线步骤</span>
+              <span class="pw-editing-pill">${esc(editingLabel)}</span>
+            </div>
+            <div style="display:flex;align-items:center;gap:10px;flex-wrap:wrap;">
+              <div class="pw-board-legend">
+                <span><i class="pw-leg-dot on"></i>彩色=已挂载</span>
+                <span><i class="pw-leg-dot off"></i>暗槽=直跳过</span>
+                <span><i class="pw-leg-dot warn"></i>琥珀=缺权重</span>
+              </div>
+              <button type="button" class="pw-bonus-toggle ${_pwState.bonusOpen ? 'open' : ''}" onclick="pwToggleBonusDock()"><span>${_pwState.bonusOpen ? '▾ 收起外挂' : '+ 扩展外挂'}</span>${bonusCnt ? `<span class="pw-chip" style="background:#0284C7;border-color:#38BDF8;color:#fff;">已挂 ${bonusCnt}</span>` : ''}</button>
+            </div>
+          </div>
+          ${_pwState.guardNotices.length ? `<div class="pw-guard-banner"><span>🛡️ 防呆联动保护：</span><span>${esc(_pwState.guardNotices.join(' '))}</span></div>` : ''}
+          <div class="pw-board-stage">
+            ${_pwRenderEnergyConduits()}
+            <div class="pw-slots-row">${_PW_SLOTS_META.map(meta => {
+              const mounted = _pwIsSlotMounted(meta.key);
+              const sum = _pwSlotSummary(meta.key);
+              const miss = _pwCheckSlotMissing(meta.key);
+              return `<div class="pw-slot ${mounted ? 'is-mounted' : 'is-empty'} ${_pwState.selectedSlot === meta.key ? 'is-selected' : ''} ${_pwState.snapSlot === meta.key ? 'is-snap' : ''}" data-slot="${esc(meta.key)}" onclick="pwSelectSlot('${esc(meta.key)}')" ondragover="pwOnSlotDragOver(event,'${esc(meta.key)}')" ondragleave="pwOnSlotDragLeave(event)" ondrop="pwOnSlotDrop(event,'${esc(meta.key)}')">
+                <div class="pw-slot-hd"><span class="pw-slot-k"><span class="pw-led"></span>槽 ${esc(meta.num)} ${esc(meta.title)}</span><div style="display:flex;align-items:center;gap:4px;"><span class="pw-slot-state-tag">${mounted ? '已通电' : '空槽'}</span>${(!meta.required && mounted) ? `<button type="button" class="pw-slot-eject" title="拔下此模块" onclick="event.stopPropagation();pwEjectSlot('${esc(meta.key)}')">✕</button>` : ''}</div></div>
+                <div class="pw-slot-main">${esc(sum.main)}</div>
+                <div class="pw-slot-sub">${esc(sum.sub)}</div>
+                ${sum.chips.length ? `<div class="pw-slot-chips">${sum.chips.map(c => `<span class="pw-slot-chip mono">${esc(c)}</span>`).join('')}</div>` : ''}
+                ${miss ? `<button type="button" class="pw-miss-chip" onclick="event.stopPropagation();openModelsHighlight('${esc(miss.pkgId)}')">⚠ ${esc(miss.label)}</button>` : ''}
+              </div>`;
+            }).join('')}</div>
+          </div>
+          ${_pwState.bonusOpen ? `<div class="pw-bonus-drawer">
+            <div class="pw-bonus-card ${s.bonus.controlnet && s.bonus.controlnet !== 'off' ? 'is-on' : ''}" onclick="pwToggleBonus('controlnet')"><div class="pw-bonus-card-hd"><span>🦴 ControlNet 骨骼/深度控动作</span><span>${s.bonus.controlnet && s.bonus.controlnet !== 'off' ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">挂上 Fun ControlNet-Union v2，用深度图或骨骼动画精准锁定动作构图。</div></div>
+            <div class="pw-bonus-card ${s.bonus.refmod ? 'is-on' : ''}" onclick="pwToggleBonus('refmod')"><div class="pw-bonus-card-hd"><span>🎭 RefMod 参考图修饰</span><span>${s.bonus.refmod ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">启用固定角色/物体修饰锚点，让多镜头主体长相与道具高度一致。</div></div>
+            <div class="pw-bonus-card ${s.bonus.inpaint ? 'is-on' : ''}" onclick="pwToggleBonus('inpaint')"><div class="pw-bonus-card-hd"><span>🖌️ 局部重绘 / 视频换人</span><span>${s.bonus.inpaint ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">一键切入遮罩局部重绘模式，定点修改画面人物服装或瑕疵区域。</div></div>
+            <div class="pw-bonus-card ${s.bonus.extend ? 'is-on' : ''}" onclick="pwToggleBonus('extend')"><div class="pw-bonus-card-hd"><span>🎞️ 尾帧故事续拍 (Extend)</span><span>${s.bonus.extend ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">接续已有视频尾帧无缝延展剧情，把短镜头接成长故事片段。</div></div>
+          </div>` : ''}
+        </section>
+
+        <section class="pw-bottom-zone">
+          <div class="pw-panel-card pw-parts-panel">
+            <div class="pw-sec-hd"><span class="pw-sec-title" style="color:${esc(selMeta.accent)};">第三步 · 配置槽 ${esc(selMeta.num)}（${esc(selMeta.title)}）</span><span class="pw-sec-hint">单击卡片或往上拖入插槽</span></div>
+            ${_pwRenderPartsBin()}
+          </div>
+          <div class="pw-panel-card pw-hud-card" id="pwHudCard">${_pwRenderHudInner()}</div>
+        </section>
       </div>
-      <div class="pw-panel-card pw-hud-card" id="pwHudCard">${_pwRenderHudInner()}</div>
     </section>`;
 }
 
@@ -903,25 +971,39 @@ export function closePresetWorkshop(opts = {}) {
 export function togglePresetWorkshop() { _pwState.open ? closePresetWorkshop() : openPresetWorkshop(); }
 export function pwSelectSlot(slotKey) { _pwState.selectedSlot = slotKey; renderPresetWorkshop(); }
 
+export function pwCreateBlankPreset() {
+  const t = _pwState.slots.base.target_task || 'video';
+  _pwState.activeSceneId = '';
+  _pwState.activeSavedId = '';
+  _pwState.selectedSlot = 'base';
+  if (t === 'image') _pwState.slots = _pwMakeSlots({ base: { target_task: 'image', submode: 'standard', prefer_role: 'image', aspect: '9:16', mp: '4mp' }, sampling: { preset: 'image_native', sampler: 'auto', steps: 6, knots: '' }, loras: { primary: 'none' }, hardware: { audio_mode: 'none' } });
+  else if (t === 'swap') _pwState.slots = _pwMakeSlots({ base: { target_task: 'swap', submode: 'ref2va', prefer_role: 'ref2va', aspect: 'auto', mp: '0.98' } });
+  else _pwState.slots = _pwMakeSlots({ base: { target_task: 'video', submode: 'standard', prefer_role: 'auto_submode', aspect: '16:9', mp: '0.98' } });
+  renderPresetWorkshop();
+  _pwScheduleLiveHudPreview(true);
+  toast('已新建空白配置，请从槽 ① 开始自由装配');
+}
+
 export function pwSetTargetTask(nextTask) {
   if (!['video', 'image', 'swap'].includes(nextTask)) return;
   const s = _pwState.slots;
   s.base.target_task = nextTask;
-  if (nextTask === 'image') { s.base.submode = 'standard'; s.base.aspect = '9:16'; s.base.mp = '4mp'; s.sampling.steps = 6; s.sampling.sampler = 'auto'; s.sampling.knots = ''; s.sampling.shift = ''; s.loras.primary = 'none'; }
-  else if (nextTask === 'swap') { s.base.submode = 'ref2va'; s.base.aspect = '9:16'; s.base.mp = '0.98'; }
-  else { s.base.submode = 'fl2va'; s.base.aspect = '16:9'; s.base.mp = '0.98'; }
+  if (nextTask === 'image') { s.base.submode = 'standard'; s.base.prefer_role = 'image'; s.base.aspect = '9:16'; s.base.mp = '4mp'; s.sampling.preset = 'image_native'; s.sampling.steps = 6; s.sampling.sampler = 'auto'; s.sampling.knots = ''; s.sampling.shift = ''; s.loras.primary = 'none'; s.hardware.audio_mode = 'none'; }
+  else if (nextTask === 'swap') { s.base.submode = 'ref2va'; s.base.prefer_role = 'ref2va'; s.base.aspect = 'auto'; s.base.mp = '0.98'; s.hardware.audio_mode = 'generate'; }
+  else { s.base.submode = 'standard'; s.base.prefer_role = 'auto_submode'; s.base.aspect = '16:9'; s.base.mp = '0.98'; s.hardware.audio_mode = 'generate'; }
+  _pwState.selectedSlot = 'base';
   _pwState.activeSceneId = ''; _pwState.activeSavedId = '';
   renderPresetWorkshop(); _pwScheduleLiveHudPreview(true);
 }
 
 export function pwSelectSceneCard(cardId) {
-  const card = _PW_SCENE_CARDS.find(c => c.id === cardId);
+  const card = _pwAllBuiltinTemplates().find(c => c.id === cardId);
   if (!card) return;
   _pwState.activeSceneId = card.id; _pwState.activeSavedId = '';
   _pwState.slots = _pwClone(card.slots); _pwState.snapSlot = 'sampling';
   renderPresetWorkshop(); _pwScheduleLiveHudPreview(true);
   setTimeout(() => { _pwState.snapSlot = ''; }, 460);
-  toast(`已装填场景大卡：${card.title}`);
+  toast(`已载入内置模板：${card.title}`);
 }
 
 export function pwMountPart(slotKey, value) {
@@ -1026,7 +1108,7 @@ export function pwOpenSaveModal(editId = '', customTitle = '') {
   _pwState.saveEditId = editId || '';
   if (!customTitle) _pwState.pendingOrigin = editId ? (_pwGetRecipes().find(r => r.id === editId)?.origin || 'workshop') : 'workshop';
   const titleEl = document.getElementById('pwSaveModalTitle');
-  if (titleEl) titleEl.textContent = customTitle || '💾 打包保存到我的配置夹（通用协议 v2）';
+  if (titleEl) titleEl.textContent = customTitle || '💾 保存到配置中心（通用协议 v2）';
   const ex = editId ? _pwGetRecipes().find(r => r.id === editId) : null;
   const setV = (id, v) => { const el = document.getElementById(id); if (el) el.value = v; };
   if (ex) {
@@ -1071,7 +1153,7 @@ export async function pwConfirmSavePreset() {
     if (res.recipe && state[compiled.target_task]) state[compiled.target_task].activePreset = res.recipe;
     pwCloseSaveModal(); renderRecipePills(); invokeAction('renderBeginnerPresetDocks');
     if (_pwState.open) renderPresetWorkshop();
-    toast(`已打包保存到我的配置夹（新手模式立即可选）：${_pwGetI18n()?.protect?.(name) || name}`);
+    toast(`已保存到配置中心（新手模式立即可选）：${_pwGetI18n()?.protect?.(name) || name}`);
   } catch (err) { toast('保存失败：' + (err?.message || err)); }
 }
 
@@ -1385,7 +1467,7 @@ export function initPresetWorkshop() {
 
 registerActions({
   openPresetWorkshop, closePresetWorkshop, togglePresetWorkshop, renderPresetWorkshop, initPresetWorkshop,
-  pwSelectSlot, pwSetTargetTask, pwSelectSceneCard, pwMountPart, pwEjectSlot, pwUpdateField,
+  pwSelectSlot, pwSetTargetTask, pwCreateBlankPreset, pwSelectSceneCard, pwMountPart, pwEjectSlot, pwUpdateField,
   pwAddExtraLora, pwUpdateExtraLora, pwRemoveExtraLora, pwToggleBonusDock, pwToggleBonus,
   pwOnPartDragStart, pwOnSlotDragOver, pwOnSlotDragLeave, pwOnSlotDrop, pwApplyPreviewFix,
   pwOpenProCaptureModal, pwOpenSaveModal, pwCloseSaveModal, pwConfirmSavePreset,
