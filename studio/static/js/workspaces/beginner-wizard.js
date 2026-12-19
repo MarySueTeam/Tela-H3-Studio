@@ -1,0 +1,727 @@
+/* ============================================================================
+ * Tela Studio Guided Beginner Wizard & Full-Screen Result Lightbox
+ * - Independent always-visible left pipeline rail (#bWizRail)
+ * - Bidirectional Prev / Next / Jump-to-any-step navigation (always back to 01)
+ * - Spacious step canvas + full-width bottom gallery wall (no empty stage box)
+ * - Click any gallery result -> Enlarged Result Lightbox (#bwResultLightbox)
+ * ========================================================================== */
+
+import { state, store } from '../core/store-schema.js';
+import { esc, toast, registerActions, invokeAction, releaseVideoEl } from '../core/binding-actions.js';
+import { setImgSubmode, syncImgField } from './image-upscale.js';
+import { setSwapEngine, setVidSubmode, syncSwapField, syncVidField, onVidDurPreset } from './video-swap.js';
+import { applyMetaParamsToWorkspace, extractLastFrameToVideo, renderGallery, toggleGalleryStar } from '../components/stage-gallery.js';
+import { applyRecipe, schedulePreview } from './preflight-queue.js';
+import {
+  pwGetGpuTier,
+  pwGetSceneCards,
+  pwCheckPresetMissing,
+  pwOriginMeta,
+  pwCompileSlotsToV2,
+  pwHydrateRecipeToWorkshop,
+  pwSyncHardwareSettings,
+  pwReadAndImportFile,
+  pwSetImportTargetTask,
+  pwGetDefaultRecipeId,
+} from './preset-workshop.js';
+
+const _bwState = {
+  step: { video: 'choose', swap: 'choose', image: 'choose' },
+  optMediaOpen: { video: false, swap: false, image: false },
+  lbItem: null,
+  lbSwapCompare: false,
+  escBound: false,
+};
+
+function _bwGetRecipes() {
+  return store.recipes || globalThis.recipes || [];
+}
+
+function _bwGetBeginnerCardsForTask(t) {
+  const builtins = pwGetSceneCards(t) || [];
+  const customs = _bwGetRecipes().filter(r => !r.builtin && (r.target_task || 'video') === t);
+  return { builtins, customs };
+}
+
+function _bwPresetSubmode(preset, t) {
+  const s = preset?.slots?.base;
+  if (s?.submode) return String(s.submode);
+  const p = preset?.params || {};
+  if (t === 'swap') return String(p.swap_engine || 'ref2va');
+  if (t === 'image') return String(p.image_submode || 'standard');
+  return String(p.video_submode || (p.prefer_role === 'ref2va' ? 'multiref' : 'standard'));
+}
+
+function _bwPresetNeedsMedia(preset, t) {
+  if (t === 'swap') return true;
+  if (!preset) return false;
+  const sub = _bwPresetSubmode(preset, t);
+  if (t === 'image') return sub === 'inpaint';
+  return ['fl2va', 'multiref', 'inpaint', 'extend', 'dub'].includes(sub);
+}
+
+function _bwPresetPrepTag(preset, t) {
+  if (t === 'swap') return '需传照片视频';
+  const sub = _bwPresetSubmode(preset, t);
+  if (t === 'image') return sub === 'inpaint' ? '需传底图遮罩' : '写词即出';
+  if (sub === 'fl2va') return '需传首尾帧';
+  if (sub === 'multiref') return '需传角色图';
+  if (sub === 'inpaint') return '需传视频遮罩';
+  if (sub === 'extend') return '需传前续视频';
+  return '写词即出';
+}
+
+function _bwCleanMissLabel(miss) {
+  return String(miss?.label || '').replace(/\s*·\s*(点此)?(去模型管家补齐|去补齐|打开模型管家查看).*$/, '').trim();
+}
+
+function _bwHasOptionalMedia(t) {
+  if (t === 'video') return !!state.video?.singlePath;
+  if (t === 'image') return (state.image?.refs || []).length > 0;
+  return false;
+}
+
+function _bwDefaultPickForTask(t) {
+  const gpu = pwGetGpuTier();
+  const { builtins, customs } = _bwGetBeginnerCardsForTask(t);
+  const recBuiltin = builtins.find(c => (c.tiers || []).includes(gpu.tier)) || builtins[0];
+  return recBuiltin || customs[0] || null;
+}
+
+function _bwTaskLabel(t) {
+  if (t === 'swap') return '视频换人';
+  if (t === 'image') return '超清生图';
+  if (t === 'upscale') return '高清超分';
+  return '视频生成';
+}
+
+function _bwFullPipeline(t) {
+  if (t === 'upscale') {
+    return [
+      { key: 'upscale_main', num: '01', label: '上传素材与选择放大' },
+      { key: 'upscale_gal', num: '02', label: '下方查看超分成片' },
+    ];
+  }
+  const ap = state[t]?.activePreset || null;
+  const needMedia = _bwPresetNeedsMedia(ap, t);
+  const base = [{ key: 'choose', num: '01', label: '选择配置方案' }];
+  if (t === 'swap') {
+    return [
+      ...base,
+      { key: 'media', num: '02', label: '上传照片和视频' },
+      { key: 'prompt', num: '03', label: '换人说明' },
+      { key: 'finish', num: '04', label: '画幅与时长' },
+    ];
+  }
+  if (t === 'image') {
+    return needMedia
+      ? [...base, { key: 'media', num: '02', label: '上传底图遮罩' }, { key: 'prompt', num: '03', label: '描述修改内容' }, { key: 'finish', num: '04', label: '构图画幅与生成' }]
+      : [...base, { key: 'prompt', num: '02', label: '描述想画的画面' }, { key: 'finish', num: '03', label: '构图画幅与生成' }];
+  }
+  return needMedia
+    ? [...base, { key: 'media', num: '02', label: '上传素材' }, { key: 'prompt', num: '03', label: '写画面描述' }, { key: 'finish', num: '04', label: '画幅时长与生成' }]
+    : [...base, { key: 'prompt', num: '02', label: '写画面描述' }, { key: 'finish', num: '03', label: '画幅时长与生成' }];
+}
+
+function _bwStepSubtitle(t, key) {
+  const ap = state[t]?.activePreset || null;
+  const st = state[t] || {};
+  if (key === 'upscale_main') return st.inputName ? `已选：${st.inputName.slice(0, 14)}` : '选择本地视频或图片';
+  if (key === 'upscale_gal') return '点击下方结果放大对比';
+  if (key === 'choose') return ap ? `${ap.icon || '⚡'} ${ap.name || ap.title}` : '点选现成方案或自己搭';
+  if (key === 'media') {
+    if (t === 'swap') {
+      const a = st.rolePath ? '角色照 ✓' : '缺角色照';
+      const b = st.vidPath ? '原视频 ✓' : '缺原视频';
+      return `${a} · ${b}`;
+    }
+    if (t === 'image') return st.canvasPath ? '底图已上传 ✓' : '待上传底图/遮罩';
+    const sub = _bwPresetSubmode(ap, t);
+    if (sub === 'fl2va') return `首帧${st.firstPath ? '✓' : '·'} 尾帧${st.lastPath ? '✓' : '·'}`;
+    if (sub === 'multiref') return `已添 ${(st.multiItems || []).length} 项参考`;
+    if (sub === 'inpaint') return st.canvasPath ? '底板已上传 ✓' : '待上传原视频底板';
+    if (sub === 'extend') return st.extendPath ? '续写片段已上传 ✓' : '待上传前续视频';
+    return '可选参考图';
+  }
+  if (key === 'prompt') {
+    if (t === 'swap') {
+      const txt = (st.roleDesc || st.customPrompt || '').trim();
+      return txt ? txt.slice(0, 14) : '可留空直接换人';
+    }
+    const raw = String(st.prompt || '').trim();
+    if (!raw) return '待填写画面描述';
+    return raw.length > 14 ? `${raw.slice(0, 14)}…` : raw;
+  }
+  if (key === 'finish') {
+    if (t === 'image') return `${st.aspect || '9:16'} · 点开始出图`;
+    if (t === 'swap') return `${st.aspect || 'auto'} · ${st.durMode === 'full' ? '完整原片' : '5秒试片'}`;
+    return `${st.aspect || '16:9'} · ${st.seconds || 5}秒 · ${(st.audioMode || 'generate') === 'none' ? '静音' : '有声'}`;
+  }
+  return '';
+}
+
+function _bwPromptSummaryText(t) {
+  if (t === 'swap') {
+    const parts = [];
+    if (state.swap?.rolePath) parts.push('角色照 ✓');
+    if (state.swap?.vidPath) parts.push('原视频 ✓');
+    const txt = (state.swap?.roleDesc || state.swap?.customPrompt || '').trim();
+    if (txt) parts.push(txt.slice(0, 26));
+    return parts.length ? parts.join(' · ') : '已准备好换人素材';
+  }
+  const raw = String((t === 'image' ? state.image?.prompt : state.video?.prompt) || '').trim();
+  if (!raw) return '暂未填写画面描述（点此返回补充）';
+  return raw.length > 42 ? `“${raw.slice(0, 42)}…”` : `“${raw}”`;
+}
+
+function _bwRenderPresetCard(t, item, isCustom, gpu) {
+  const id = item.id;
+  const title = isCustom ? item.name : item.title;
+  const icon = isCustom ? '📁' : (item.icon || '⚡');
+  const desc = item.desc || (Array.isArray(item.scene_tags) ? item.scene_tags.join(' · ') : '通用配置方案');
+  const isRec = !isCustom && (item.tiers || []).includes(gpu.tier);
+  const om = isCustom ? pwOriginMeta(item) : null;
+  const miss = pwCheckPresetMissing(item);
+  const prep = _bwPresetPrepTag(item, t);
+  const active = state[t]?.activePreset?.id === id;
+  return `<button type="button" class="bw-preset-card ${active ? 'active' : ''}" onclick="pwApplyPresetToBeginner('${t}','${esc(id)}')">
+    <div class="bw-pcard-top">
+      <div class="bw-pcard-ico">${esc(icon)}</div>
+      <div class="bw-pcard-badges">
+        ${active ? '<span class="bw-pcard-act">✓ 当前已选</span>' : ''}
+        ${isRec ? '<span class="pw-gpu-rec-badge">★ 显卡推荐</span>' : ''}
+        ${om ? `<span class="bp-source-badge ${om.cls}">${esc(om.label)}</span>` : ''}
+        ${miss ? '<span class="bw-row-miss">⚠ 缺权重</span>' : ''}
+      </div>
+    </div>
+    <div class="bw-pcard-title">${esc(title)}</div>
+    <div class="bw-pcard-desc">${esc(desc)}</div>
+    <div class="bw-pcard-foot">
+      <span class="bw-pcard-prep">${esc(prep)}</span>
+      <span class="bw-pcard-go">${active ? '继续此方案 ➔' : '选它开始 ➔'}</span>
+    </div>
+  </button>`;
+}
+
+function _bwRenderRail(t) {
+  const rail = document.getElementById('bWizRail');
+  if (!rail) return;
+  const steps = _bwFullPipeline(t);
+  const isWiz = ['video', 'swap', 'image'].includes(t);
+  const curKey = isWiz ? (_bwState.step[t] || 'choose') : 'upscale_main';
+  const curIdx = Math.max(0, steps.findIndex(x => x.key === curKey));
+  const ap = isWiz ? state[t]?.activePreset : null;
+  const miss = ap ? pwCheckPresetMissing(ap) : null;
+  const om = ap ? pwOriginMeta(ap) : null;
+
+  rail.innerHTML = `
+    <div class="bw-rail-head">
+      <span class="bw-rail-cap">创作管线</span>
+      <span class="bw-rail-task">${esc(_bwTaskLabel(t))}</span>
+    </div>
+    <div class="bw-rail-list">
+      ${steps.map((s, idx) => {
+        const cls = idx < curIdx ? 'done' : (idx === curIdx ? 'active' : '');
+        const sub = _bwStepSubtitle(t, s.key);
+        const clickFn = isWiz ? `pwWizGo('${t}','${s.key}')` : (s.key === 'upscale_gal' ? `bwScrollToGallery()` : `window.scrollTo({top:0,behavior:'smooth'})`);
+        return `<button type="button" class="bw-rail-step ${cls}" onclick="${clickFn}">
+          <span class="bw-rail-dot mono">${idx < curIdx ? '✓' : s.num}</span>
+          <span class="bw-rail-meta">
+            <span class="bw-rail-title">${esc(s.label)}</span>
+            <span class="bw-rail-sub">${esc(sub)}</span>
+          </span>
+        </button>`;
+      }).join('')}
+    </div>
+    ${ap ? `<div class="bw-rail-preset">
+      <div class="bw-rail-preset-hd">
+        <span class="bw-rail-preset-name">${esc(ap.icon || '⚡')} ${esc(ap.name || ap.title)}</span>
+        <span class="bp-source-badge ${om?.cls || ''}">${esc(om?.label || '已选方案')}</span>
+      </div>
+      ${miss ? `<button type="button" class="bw-rail-miss" onclick="openModelsHighlight('${esc(miss.pkgId || '')}')">⚠ ${esc(_bwCleanMissLabel(miss))} · 去补齐</button>` : ''}
+      <div class="bw-rail-preset-ops">
+        <button type="button" class="pw-icon-btn" onclick="openPresetWorkshop('${t}')">微调</button>
+        <button type="button" class="pw-icon-btn" onclick="pwWizBackToChoose('${t}')">换方案</button>
+      </div>
+    </div>` : ''}
+    ${isWiz ? `<div class="bw-rail-nav">
+      <button type="button" class="btn btn-sm" ${curIdx <= 0 ? 'disabled' : ''} onclick="pwWizPrev('${t}')">← 上一步</button>
+      <button type="button" class="btn btn-sm btn-blue" ${curIdx >= steps.length - 1 ? 'disabled' : ''} onclick="pwWizNext('${t}')">下一步 ➔</button>
+    </div>` : `<button type="button" class="btn btn-sm" style="width:100%;" onclick="bwScrollToGallery()">↓ 查看下方超分结果墙</button>`}`;
+}
+
+function _bwRenderIntentCard(t, stepNum) {
+  const st = state[t] || {};
+  const sumBar = `<button type="button" class="bw-summary-bar" onclick="pwWizGo('${t}','prompt')">
+    <span class="bw-sum-lbl">${t === 'swap' ? '素材与说明' : '画面描述'}</span>
+    <span class="bw-sum-val">${esc(_bwPromptSummaryText(t))}</span>
+    <span class="bw-sum-edit">修改</span>
+  </button>`;
+  if (t === 'video') {
+    const aspects = [['16:9', '🖥️ 横屏 16:9'], ['9:16', '📱 竖屏 9:16'], ['21:9', '🎬 宽屏 21:9'], ['1:1', '⬜ 方形 1:1']];
+    const durs = [[5, '5 秒'], [10, '10 秒'], [15, '15 秒']];
+    const auds = [['generate', '🔊 原生有声'], ['none', '🔇 静音省显存']];
+    return `<div class="card stack" style="gap:14px;">
+      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>画幅、时长与声音</div><span class="sub">选好后直接点下方开始生成</span></div>
+      ${sumBar}
+      <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${st.aspect === v ? 'active' : ''}" onclick="pwBegSetField('video','aspect','${v}')">${l}</button>`).join('')}</div></div>
+      <div class="bp-intent-group"><div class="lbl">视频时长</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${Number(st.seconds) === v ? 'active' : ''}" onclick="pwBegSetField('video','seconds',${v})">${l}</button>`).join('')}</div></div>
+      <div class="bp-intent-group"><div class="lbl">声音设置</div><div class="bp-intent-row">${auds.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.audioMode || 'generate') === v ? 'active' : ''}" onclick="pwBegSetField('video','audio','${v}')">${l}</button>`).join('')}</div></div>
+    </div>`;
+  }
+  if (t === 'swap') {
+    const aspects = [['auto', '🔄 跟随原视频'], ['9:16', '📱 竖屏 9:16'], ['16:9', '🖥️ 横屏 16:9']];
+    const durs = [['preview_5s', '⚡ 先试 5 秒（推荐）'], ['full', '🎞️ 完整原视频']];
+    return `<div class="card stack" style="gap:14px;">
+      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>画幅与换人时长</div><span class="sub">选好后直接点下方开始生成</span></div>
+      ${sumBar}
+      <div class="bp-intent-group"><div class="lbl">输出方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.aspect || 'auto') === v ? 'active' : ''}" onclick="pwBegSetField('swap','aspect','${v}')">${l}</button>`).join('')}</div></div>
+      <div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>
+    </div>`;
+  }
+  const aspects = [['9:16', '📱 竖屏 9:16'], ['3:4', '🖼️ 写真 3:4'], ['16:9', '🖥️ 横屏 16:9'], ['1:1', '⬜ 方形 1:1']];
+  return `<div class="card stack" style="gap:14px;">
+    <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>构图画幅</div><span class="sub">选好后直接点下方开始生成</span></div>
+    ${sumBar}
+    <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>
+  </div>`;
+}
+
+export function renderBeginnerPresetDocks() {
+  const gpu = pwGetGpuTier();
+  ['video', 'swap', 'image'].forEach(t => {
+    const ap = state[t]?.activePreset || null;
+    if (!ap) _bwState.step[t] = 'choose';
+    const step = _bwState.step[t] || 'choose';
+    const steps = _bwFullPipeline(t);
+    const needMedia = _bwPresetNeedsMedia(ap, t);
+    const dock = document.getElementById('bPresetDock-' + t);
+
+    if (dock) {
+      if (step === 'choose' || !ap) {
+        const { builtins, customs } = _bwGetBeginnerCardsForTask(t);
+        dock.innerHTML = `
+          <div class="card bw-start-card" ondragover="pwOnBegDockDragOver(event)" ondragleave="pwOnBegDockDragLeave(event)" ondrop="pwOnBegDockDrop(event,'${t}')">
+            <div class="bw-start-hd">
+              <div>
+                <div class="bw-start-title"><span class="step-n" style="margin-right:7px;">01</span>选择配置方案</div>
+                <div class="bw-start-sub">选一个现成方案直接开跑，左侧管线会一步步带你完成，结果自动保存在下方作品墙</div>
+              </div>
+              <span class="bw-gpu-tag">${esc(gpu.badge.split('·')[0].trim())}</span>
+            </div>
+            ${customs.length ? `<div class="bw-list-cap">📁 我的配置 / 已导入 (${customs.length})</div><div class="bw-card-grid">${customs.map(r => _bwRenderPresetCard(t, r, true, gpu)).join('')}</div>` : ''}
+            <div class="bw-list-cap">✨ 精选配置清单</div>
+            <div class="bw-card-grid">${builtins.map(c => _bwRenderPresetCard(t, c, false, gpu)).join('')}</div>
+            <div class="bw-choose-foot">
+              <div class="bw-manual-strip">
+                <div class="bw-manual-txt">
+                  <div class="bw-manual-title">🛠️ 自己手动搭配方案 / 导入他人配置</div>
+                  <div class="bw-manual-sub">可去配置工坊或专业模式自配，也可直接拖入 <b>.tela-preset.json</b> 或 <b>ComfyUI .json</b></div>
+                </div>
+                <div class="bw-manual-ops">
+                  <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('${t}')">📥 导入配置 / ComfyUI</button>
+                  <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('${t}')">⚡ 去配置工坊自己搭</button>
+                  <button type="button" class="btn btn-sm" onclick="setMode('pro', true)">去专业模式调参</button>
+                </div>
+              </div>
+              ${ap ? `<div class="bw-step-nav" style="margin-top:4px;padding-top:10px;"><span class="sub">当前已选中：<b>${esc(ap.icon || '⚡')} ${esc(ap.name || ap.title)}</b></span><button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">下一步：继续「${esc(ap.name || ap.title)}」➔</button></div>` : ''}
+            </div>
+          </div>`;
+      } else {
+        const miss = pwCheckPresetMissing(ap);
+        dock.innerHTML = miss
+          ? `<button type="button" class="bp-miss-bar bw-top-miss" onclick="openModelsHighlight('${esc(miss.pkgId || '')}')"><span>⚠ 当前方案「${esc(ap.name || ap.title)}」还需下载：${esc(_bwCleanMissLabel(miss))}</span><span>去模型管家补齐 ➔</span></button>`
+          : '';
+      }
+    }
+
+    // Keep step badges in sync with left rail
+    const setNum = (id, key) => {
+      const el = document.getElementById(id);
+      const idx = steps.findIndex(x => x.key === key);
+      if (el && idx >= 0) el.textContent = steps[idx].num;
+    };
+    if (t === 'video') { setNum('bVidMediaStepNum', 'media'); setNum('bVidPromptStepNum', 'prompt'); }
+    if (t === 'swap') { setNum('bSwapMediaStepNum', 'media'); setNum('bSwapPromptStepNum', 'prompt'); }
+    if (t === 'image') { setNum('bImgMediaStepNum', 'media'); setNum('bImgPromptStepNum', 'prompt'); }
+
+    // Media step nav (always supports Back to 01 and Next)
+    const mNav = document.getElementById(`bWizNav-${t}-media`);
+    if (mNav) {
+      mNav.innerHTML = `
+        <button type="button" class="btn" onclick="pwWizPrev('${t}')">← 上一步</button>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          ${t === 'swap' ? `<button type="button" class="btn btn-sm" onclick="pwWizGo('swap','finish')">跳过写词，直接选画幅</button>` : ''}
+          <button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">${t === 'swap' ? '下一步：换人说明 ➔' : '下一步：写画面描述 ➔'}</button>
+        </div>`;
+    }
+
+    // Optional ref image toggle on text-first prompt step
+    const optSlot = document.getElementById(t === 'video' ? 'bVidOptMediaSlot' : (t === 'image' ? 'bImgOptMediaSlot' : ''));
+    if (optSlot) {
+      if (!needMedia && step === 'prompt') {
+        const opened = !!_bwState.optMediaOpen[t];
+        const hasRef = _bwHasOptionalMedia(t);
+        optSlot.innerHTML = `<button type="button" class="bw-opt-media-btn ${hasRef ? 'has-ref' : ''}" onclick="pwWizToggleOptMedia('${t}')">
+          <span>${hasRef ? '✓ 已配参考图（点此展开或更换）' : (opened ? '▾ 收起可选参考图' : '+ 想顺便配一张参考图？（可选，不传就直接文字生成）')}</span>
+        </button>`;
+      } else {
+        optSlot.innerHTML = '';
+      }
+    }
+
+    // Prompt step nav (always Prev and Next)
+    const pNav = document.getElementById(`bWizNav-${t}-prompt`);
+    if (pNav) {
+      const nextLbl = t === 'image' ? '下一步：选构图画幅 ➔' : '下一步：选画幅和时长 ➔';
+      pNav.innerHTML = `
+        <button type="button" class="btn" onclick="pwWizPrev('${t}')">← 上一步</button>
+        <button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">${nextLbl}</button>`;
+    }
+
+    const finNum = steps.find(x => x.key === 'finish')?.num || '03';
+    const intent = document.getElementById('bIntentCard-' + t);
+    if (intent) intent.innerHTML = _bwRenderIntentCard(t, finNum);
+  });
+
+  const bv = document.getElementById('beginnerView');
+  const curT = store.task || 'video';
+  if (bv && bv.dataset) {
+    bv.dataset.bwTask = curT;
+    const isWiz = ['video', 'swap', 'image'].includes(curT);
+    bv.dataset.bwStep = isWiz ? (_bwState.step[curT] || 'choose') : 'upscale';
+    bv.dataset.bwOptMedia = isWiz && _bwState.optMediaOpen[curT] ? '1' : '0';
+    const curAp = isWiz ? state[curT]?.activePreset : null;
+    bv.dataset.bwMissing = (curAp && pwCheckPresetMissing(curAp)) ? '1' : '0';
+  }
+  document.getElementById('bWizBackFinish')?.classList?.toggle('hidden', !['video', 'swap', 'image'].includes(curT));
+  const syncNote = document.getElementById('bProSyncNote');
+  if (syncNote && ['video', 'swap', 'image'].includes(curT)) syncNote.classList.add('hidden');
+  _bwRenderRail(curT);
+}
+
+export function pwToggleBegPicker(t) { pwWizBackToChoose(t || store.task); }
+
+export function pwWizGo(t, stepKey) {
+  const tk = t || store.task || 'video';
+  if (!['video', 'swap', 'image'].includes(tk)) return;
+  if (stepKey !== 'choose' && !state[tk]?.activePreset) {
+    const autoPick = _bwDefaultPickForTask(tk);
+    if (autoPick) pwApplyPresetToBeginner(tk, autoPick.id, { targetStep: stepKey });
+    return;
+  }
+  _bwState.step[tk] = stepKey || 'choose';
+  if (stepKey !== 'prompt') _bwState.optMediaOpen[tk] = false;
+  renderBeginnerPresetDocks();
+  if (stepKey === 'finish') schedulePreview(true);
+}
+
+export function pwWizNext(t) {
+  const tk = t || store.task || 'video';
+  if (!state[tk]?.activePreset) {
+    const autoPick = _bwDefaultPickForTask(tk);
+    if (autoPick) pwApplyPresetToBeginner(tk, autoPick.id);
+    return;
+  }
+  const steps = _bwFullPipeline(tk);
+  const idx = steps.findIndex(x => x.key === _bwState.step[tk]);
+  if (idx >= 0 && idx + 1 < steps.length) pwWizGo(tk, steps[idx + 1].key);
+}
+
+export function pwWizPrev(t) {
+  const tk = t || store.task || 'video';
+  const steps = _bwFullPipeline(tk);
+  const idx = steps.findIndex(x => x.key === _bwState.step[tk]);
+  if (idx > 0) pwWizGo(tk, steps[idx - 1].key);
+}
+
+export function pwWizBackToChoose(t) { pwWizGo(t || store.task, 'choose'); }
+
+export function pwWizToggleOptMedia(t) {
+  const tk = t || store.task || 'video';
+  _bwState.optMediaOpen[tk] = !_bwState.optMediaOpen[tk];
+  renderBeginnerPresetDocks();
+}
+
+export function pwBegSetField(t, field, val) {
+  if (t === 'video') {
+    if (field === 'aspect') syncVidField('aspect', val);
+    else if (field === 'seconds') onVidDurPreset('b', String(val));
+    else if (field === 'audio') syncVidField('audio', val);
+  } else if (t === 'swap') {
+    if (field === 'aspect') syncSwapField('aspect', val);
+    else if (field === 'dur') syncSwapField('dur', val);
+  } else if (t === 'image') {
+    if (field === 'aspect') syncImgField('aspect', val);
+  }
+  renderBeginnerPresetDocks();
+}
+
+export function pwClearBeginnerPreset(t) {
+  if (state[t]) state[t].activePreset = null;
+  _bwState.step[t] = 'choose';
+  _bwState.optMediaOpen[t] = false;
+  renderBeginnerPresetDocks();
+  schedulePreview(true);
+  toast('已返回配置清单');
+}
+
+export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
+  const { builtins, customs } = _bwGetBeginnerCardsForTask(t);
+  let target = customs.find(r => r.id === presetId);
+  if (!target) {
+    const card = builtins.find(c => c.id === presetId);
+    if (card) {
+      const compiled = pwCompileSlotsToV2(card.slots);
+      target = { id: card.id, name: card.title, icon: card.icon, desc: card.desc, origin: 'builtin', chips: card.chips, ...compiled };
+    }
+  }
+  if (!target) return;
+  pwHydrateRecipeToWorkshop(target);
+  const compiled = pwCompileSlotsToV2();
+  state[t].activePreset = { ...target, slots: compiled.slots, params: compiled.params, required_models: target.required_models || compiled.required_models };
+  _bwState.optMediaOpen[t] = false;
+  const needMedia = _bwPresetNeedsMedia(state[t].activePreset, t);
+  const desired = opts.targetStep && ['media', 'prompt', 'finish'].includes(opts.targetStep) ? opts.targetStep : (needMedia ? 'media' : 'prompt');
+  _bwState.step[t] = (desired === 'media' && !needMedia) ? 'prompt' : desired;
+
+  if (t === 'video') {
+    const sub = compiled.slots.base.submode || 'standard';
+    if (['standard', 'fl2va', 'multiref', 'inpaint', 'extend'].includes(sub)) setVidSubmode(sub);
+    if (compiled.params.seconds) onVidDurPreset('b', String(compiled.params.seconds));
+  } else if (t === 'swap' && compiled.params.swap_engine) {
+    setSwapEngine(compiled.params.swap_engine, { preserveCkpt: true, preserveMp: true, silent: true });
+  } else if (t === 'image') {
+    setImgSubmode(compiled.slots.base.submode === 'inpaint' ? 'inpaint' : 'standard');
+  }
+  pwSyncHardwareSettings(compiled.slots);
+  renderBeginnerPresetDocks();
+  schedulePreview(true);
+  toast(`已选好方案：${target.name || target.title}`);
+}
+
+export function bwOnWorkshopApplied(targetTask) {
+  const tk = targetTask || store.task || 'video';
+  if (!['video', 'swap', 'image'].includes(tk)) return;
+  _bwState.optMediaOpen[tk] = false;
+  _bwState.step[tk] = _bwPresetNeedsMedia(state[tk]?.activePreset, tk) ? 'media' : 'prompt';
+}
+
+export function pwOnBegDockDragOver(ev) { ev.preventDefault(); ev.currentTarget?.classList?.add('is-dragover'); }
+export function pwOnBegDockDragLeave(ev) { ev.currentTarget?.classList?.remove('is-dragover'); }
+export function pwOnBegDockDrop(ev, t) {
+  ev.preventDefault(); ev.currentTarget?.classList?.remove('is-dragover');
+  const f = ev.dataTransfer?.files?.[0];
+  if (f) { pwSetImportTargetTask(t); pwReadAndImportFile(f, { applyToBeginner: true }); }
+}
+
+export function bwScrollToGallery() {
+  document.getElementById('begStageHost')?.scrollIntoView?.({ behavior: 'smooth', block: 'start' });
+}
+
+/* ================= ENLARGED RESULT LIGHTBOX FOR BEGINNER GALLERY ================= */
+
+function _bwEnsureLightboxHost() {
+  const host = document.getElementById('bwLightboxHost');
+  if (!host || host.dataset?.mounted === '1') return host;
+  if (host.dataset) host.dataset.mounted = '1';
+  host.innerHTML = `<div class="bw-lb-mask hidden" id="bwResultLightbox" role="dialog" aria-modal="true" onclick="bwCloseResultLightbox()">
+    <div class="bw-lb-box" onclick="event.stopPropagation()">
+      <div class="bw-lb-head">
+        <div class="bw-lb-title-col">
+          <strong class="bw-lb-title" id="bwLbTitle">成片放大预览</strong>
+          <span class="sub mono" id="bwLbMeta"></span>
+        </div>
+        <div class="bw-lb-head-ops">
+          <div class="seg hidden" id="bwLbSwapSeg" style="padding:2px;">
+            <button type="button" class="seg-item active" id="bwLbBtnSingle" style="padding:3px 9px;font-size:12px;" onclick="bwToggleLbSwapCompare(false)">单看成片</button>
+            <button type="button" class="seg-item" id="bwLbBtnPair" style="padding:3px 9px;font-size:12px;" onclick="bwToggleLbSwapCompare(true)">原片并排对比</button>
+          </div>
+          <button type="button" class="btn btn-sm" onclick="bwCloseResultLightbox()">关闭</button>
+        </div>
+      </div>
+      <div class="bw-lb-media" id="bwLbMedia"></div>
+      <div class="bw-lb-actions" id="bwLbActions"></div>
+      <details class="bw-lb-prompt hidden" id="bwLbPromptFold">
+        <summary><span>查看提示词与生成参数</span><button type="button" class="btn btn-sm" onclick="event.preventDefault();event.stopPropagation();bwCopyLbPrompt()">复制</button></summary>
+        <pre class="bw-lb-prompt-txt mono" id="bwLbPromptTxt" data-i18n-skip></pre>
+      </details>
+    </div>
+  </div>`;
+  return host;
+}
+
+function _bwRenderLightboxBody() {
+  const it = _bwState.lbItem;
+  if (!it) return;
+  const mediaEl = document.getElementById('bwLbMedia');
+  const actEl = document.getElementById('bwLbActions');
+  const titleEl = document.getElementById('bwLbTitle');
+  const metaEl = document.getElementById('bwLbMeta');
+  const swapSeg = document.getElementById('bwLbSwapSeg');
+  const pFold = document.getElementById('bwLbPromptFold');
+  const pTxt = document.getElementById('bwLbPromptTxt');
+  if (!mediaEl || !actEl) return;
+
+  const isImg = /\.(png|jpe?g|webp)$/i.test(it.name || it.url || '') || it.kind === 'image';
+  const canSwapCmp = it.kind === 'swap' && !!it.orig_url && !isImg;
+  const showCmp = canSwapCmp && _bwState.lbSwapCompare;
+
+  if (titleEl) titleEl.textContent = it.rel || it.name || '成片放大预览';
+  const seedTag = (it.meta?.seed != null && Number(it.meta.seed) >= 0) ? `seed=${it.meta.seed}` : '';
+  const durTag = it.meta?.seconds ? `${it.meta.seconds}s` : (it.meta?.duration ? `${it.meta.duration}s` : '');
+  if (metaEl) metaEl.textContent = [it.meta?.size || '', durTag, seedTag, it.elapsed_text || '', it.size_mb ? `${it.size_mb}MB` : ''].filter(Boolean).join(' · ');
+
+  swapSeg?.classList?.toggle('hidden', !canSwapCmp);
+  document.getElementById('bwLbBtnSingle')?.classList?.toggle('active', !showCmp);
+  document.getElementById('bwLbBtnPair')?.classList?.toggle('active', showCmp);
+
+  if (showCmp) {
+    mediaEl.innerHTML = `<div class="bw-lb-compare">
+      <div class="compare-pane"><span class="cap-pill">原动作片段</span><video id="bwLbOrigVideo" src="${esc(it.orig_url)}" controls loop playsinline></video></div>
+      <div class="compare-pane"><span class="cap-pill" style="background:rgba(37,99,235,0.85);">替换成片</span><video id="bwLbVideo" src="${esc(it.url)}" controls loop playsinline></video></div>
+    </div>`;
+  } else if (isImg) {
+    mediaEl.innerHTML = `<img id="bwLbImg" src="${esc(it.url)}" alt="${esc(it.name || '')}" />`;
+  } else {
+    mediaEl.innerHTML = `<video id="bwLbVideo" src="${esc(it.url)}" controls autoplay playsinline></video>`;
+  }
+
+  actEl.innerHTML = `
+    <div style="display:flex;gap:7px;flex-wrap:wrap;align-items:center;">
+      ${showCmp ? `<button type="button" class="btn btn-sm" onclick="bwSyncLbSwapPlay(true)">同步播放</button><button type="button" class="btn btn-sm" onclick="bwSyncLbSwapPlay(false)">同步暂停</button>` : ''}
+      <button type="button" class="btn btn-sm" onclick="bwToggleLbStar()">${it.starred ? '★ 已收藏' : '☆ 收藏'}</button>
+      ${it.meta?.params ? `<button type="button" class="btn btn-sm" onclick="bwReuseLbMeta()">复用参数</button>` : ''}
+      ${(it.kind === 'video' || it.kind === 'swap') ? `<button type="button" class="btn btn-sm" onclick="bwExtractLbLastFrame()">尾帧 → 续拍</button>` : ''}
+      <button type="button" class="btn btn-sm" onclick="bwHandoffLbUpscale()">2× 超分</button>
+    </div>
+    <a class="btn btn-sm btn-blue" href="${esc(it.url)}" download>下载保存</a>`;
+
+  const promptStr = String(it.meta?.prompt || it.meta?.params?.prompt || '').trim();
+  if (pFold && pTxt) {
+    pFold.classList?.toggle('hidden', !promptStr);
+    pTxt.textContent = promptStr;
+  }
+}
+
+export function bwOpenResultLightbox(item) {
+  if (!item || !item.url) return;
+  _bwEnsureLightboxHost();
+  _bwState.lbItem = item;
+  _bwState.lbSwapCompare = false;
+  _bwRenderLightboxBody();
+  document.getElementById('bwResultLightbox')?.classList?.remove('hidden');
+}
+
+export function bwCloseResultLightbox() {
+  const mask = document.getElementById('bwResultLightbox');
+  if (mask) {
+    ['bwLbVideo', 'bwLbOrigVideo'].forEach(id => releaseVideoEl(document.getElementById(id)));
+    mask.classList?.add('hidden');
+  }
+  _bwState.lbItem = null;
+}
+
+export function bwToggleLbSwapCompare(showPair) {
+  ['bwLbVideo', 'bwLbOrigVideo'].forEach(id => releaseVideoEl(document.getElementById(id)));
+  _bwState.lbSwapCompare = !!showPair;
+  _bwRenderLightboxBody();
+}
+
+export function bwSyncLbSwapPlay(play) {
+  const a = document.getElementById('bwLbOrigVideo');
+  const b = document.getElementById('bwLbVideo');
+  if (!a || !b) return;
+  try { b.currentTime = a.currentTime; } catch {}
+  if (play) { a.play?.().catch?.(() => {}); b.play?.().catch?.(() => {}); }
+  else { a.pause?.(); b.pause?.(); }
+}
+
+export function bwCopyLbPrompt() {
+  const txt = document.getElementById('bwLbPromptTxt')?.textContent || '';
+  if (!txt) return;
+  try { globalThis.navigator?.clipboard?.writeText?.(txt); toast('已复制提示词'); } catch { toast('请手动选中复制'); }
+}
+
+export async function bwToggleLbStar() {
+  const it = _bwState.lbItem;
+  if (!it) return;
+  await toggleGalleryStar(it.kind, it.rel || it.name, it.name);
+  it.starred = !it.starred;
+  _bwRenderLightboxBody();
+}
+
+export function bwReuseLbMeta() {
+  const it = _bwState.lbItem;
+  if (!it?.meta?.params) return;
+  bwCloseResultLightbox();
+  applyMetaParamsToWorkspace(it.kind, it.meta);
+  toast('已复用该作品的生成参数');
+}
+
+export async function bwExtractLbLastFrame() {
+  const it = _bwState.lbItem;
+  if (!it) return;
+  bwCloseResultLightbox();
+  await extractLastFrameToVideo(it.kind, it.rel || it.name);
+}
+
+export function bwHandoffLbUpscale() {
+  const it = _bwState.lbItem;
+  if (!it) return;
+  bwCloseResultLightbox();
+  globalThis.activeStageItem = it;
+  invokeAction('handoffActiveToUpscale');
+}
+
+export function initBeginnerWizard() {
+  _bwEnsureLightboxHost();
+  if (!_bwState.escBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
+    _bwState.escBound = true;
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && _bwState.lbItem) bwCloseResultLightbox();
+    });
+  }
+  const defId = pwGetDefaultRecipeId();
+  if (defId) {
+    const rec = _bwGetRecipes().find(r => r.id === defId);
+    if (rec) {
+      pwHydrateRecipeToWorkshop(rec);
+      const t = rec.target_task || 'video';
+      if (state[t]) {
+        state[t].activePreset = rec;
+        _bwState.step[t] = _bwPresetNeedsMedia(rec, t) ? 'media' : 'prompt';
+      }
+      applyRecipe(rec.id, { preserveCanvas: true });
+    }
+  }
+  renderBeginnerPresetDocks();
+}
+
+registerActions({
+  initBeginnerWizard,
+  renderBeginnerPresetDocks,
+  pwToggleBegPicker,
+  pwWizGo,
+  pwWizNext,
+  pwWizPrev,
+  pwWizBackToChoose,
+  pwWizToggleOptMedia,
+  pwBegSetField,
+  pwClearBeginnerPreset,
+  pwApplyPresetToBeginner,
+  bwOnWorkshopApplied,
+  pwOnBegDockDragOver,
+  pwOnBegDockDragLeave,
+  pwOnBegDockDrop,
+  bwScrollToGallery,
+  bwOpenResultLightbox,
+  bwCloseResultLightbox,
+  bwToggleLbSwapCompare,
+  bwSyncLbSwapPlay,
+  bwCopyLbPrompt,
+  bwToggleLbStar,
+  bwReuseLbMeta,
+  bwExtractLbLastFrame,
+  bwHandoffLbUpscale,
+});

@@ -205,6 +205,7 @@ export async function syncGalleryForCompletedTask(snap) {
       activeStageItem = found;
       renderActiveStage();
       renderGallery();
+      if (mode === 'beginner') invokeAction('bwOpenResultLightbox', found);
     }
   }
 }
@@ -233,6 +234,7 @@ export function selectGalleryItem(item) {
   }
   renderActiveStage();
   if (!syncGalleryActiveCard()) renderGallery();
+  if (mode === 'beginner') invokeAction('bwOpenResultLightbox', item);
 }
 
 const _STAGE_PREVIEW_COLLAPSED_KEY = 'tela.ui.stagePreviewCollapsed';
@@ -697,7 +699,12 @@ export function renderGallery() {
     upscale: '暂无超分作品，超分完成后会自动展示在这里'
   };
   const titleEl = document.getElementById('galTitle');
-  if (titleEl) titleEl.textContent = `${titles[task] || '最近作品'}（点击回看 / 复用参数）`;
+  if (titleEl) {
+    const baseT = titles[task] || '最近作品';
+    titleEl.textContent = mode === 'beginner'
+      ? `之前生成的${baseT.replace(/^最近/, '')}作品（点击任意一张放大观看）`
+      : `${baseT}（点击回看 / 复用参数）`;
+  }
   const kindItems = (galleryItems || []).filter(g => g.kind === task);
   const starCount = kindItems.filter(g => !!g.starred).length;
   const starFilterBtn = document.getElementById('galStarFilterBtn');
@@ -736,6 +743,7 @@ export function renderGallery() {
         <button type="button" class="gal-star ${g.starred ? 'on' : ''}" title="${g.starred ? '取消收藏' : '收藏'}" data-kind="${esc(g.kind)}" data-rel="${esc(key)}" data-name="${esc(g.name)}" onclick="toggleGalleryStar(this.dataset.kind,this.dataset.rel,this.dataset.name,event)">${_starSvg(!!g.starred, 11, true)}</button>
         ${elTxt ? `<span class="gal-elapsed" data-i18n-skip>${esc(elTxt)}</span>` : ''}
         <span class="gal-t">${tagMap[g.kind] || g.kind}</span>
+        <span class="bw-gal-zoom-hint">放大查看</span>
         <button class="gal-x" title="删除作品" data-kind="${esc(g.kind)}" data-name="${esc(g.name)}" data-rel="${esc(key)}" onclick="event.stopPropagation();deleteGallery(this.dataset.kind,this.dataset.name,this.dataset.rel)">×</button>
       </div>
       <div data-i18n-skip class="gal-n mono" title="${esc(key)}">${esc(key)}</div>

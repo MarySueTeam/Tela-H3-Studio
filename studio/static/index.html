@@ -198,10 +198,12 @@
 <main class="pw-page hidden" id="presetWorkshopView" aria-label="配置工坊"></main>
 
 <!-- ========================================================================= -->
-<!-- WORKSPACE A: BEGINNER MODE                                                -->
+<!-- WORKSPACE A: BEGINNER MODE (INDEPENDENT RAIL + STEP CANVAS + RESULT WALL) -->
 <!-- ========================================================================= -->
-<main class="b-layout" id="beginnerView">
-  <div class="stack">
+<main class="b-layout bw-shell" id="beginnerView">
+  <div class="bw-workspace-row">
+    <aside class="bw-rail" id="bWizRail" aria-label="新手创作管线"></aside>
+    <div class="bw-main-col stack">
 
     <!-- Compact Hardware & Model Match Card (hidden in simplified Beginner desk; Preset Dock shows live GPU match) -->
     <div class="card hidden" aria-hidden="true" data-beg-hidden-tech>
@@ -213,7 +215,7 @@
     <div id="b-swap" class="stack">
       <div id="bPresetDock-swap"></div>
       <div class="card" id="bSwapMediaCard" data-bw-panel="media">
-        <div class="step-hd"><div class="step-t"><span class="step-n">1</span>上传角色照片与原视频</div></div>
+        <div class="step-hd"><div class="step-t"><span class="step-n" id="bSwapMediaStepNum">02</span>上传角色照片与原视频</div></div>
         <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
           <div class="seg" id="bSwapEngineSeg">
             <button class="seg-item active" data-val="ref2va" onclick="setSwapEngine('ref2va')">Ref2VA 经典换人</button>
@@ -252,7 +254,7 @@
 
       <div class="card stack" id="bSwapPromptCard" data-bw-panel="prompt" style="gap:10px;">
         <div class="step-hd" style="margin-bottom:0;">
-          <div class="step-t"><span class="step-n">2</span><span id="bSwapStep2Title">告诉 AI 怎么换（可选）</span></div>
+          <div class="step-t"><span class="step-n" id="bSwapPromptStepNum">03</span><span id="bSwapStep2Title">告诉 AI 怎么换（可选）</span></div>
           <div style="display:flex;gap:5px;align-items:center;">
             <button type="button" class="btn btn-sm btn-blue" id="bSwapWatchPromptBtn" onclick="aiWatchSwapPrompt(this)">AI 看片写词</button>
           </div>
@@ -430,7 +432,7 @@
       <div id="bPresetDock-video"></div>
       <div class="card" id="bVidMediaCard" data-bw-panel="media">
         <div class="step-hd">
-          <div class="step-t"><span class="step-n">1</span>上传所需素材</div>
+          <div class="step-t"><span class="step-n" id="bVidMediaStepNum">02</span>上传所需素材</div>
         </div>
         <div class="seg" id="bVidSubSeg" style="margin-bottom:6px;">
           <button class="seg-item active" data-val="standard" onclick="setVidSubmode('standard')">文生 / 单图</button>
@@ -556,7 +558,7 @@
           </div>
         </div>
         <div class="prompt-highlight-wrap" id="bVidPromptHighlightWrap">
-          <textarea id="bVidPrompt" rows="5" placeholder="用大白话写下你想看到的画面、镜头动作、氛围和想要的声音或台词..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+          <textarea id="bVidPrompt" rows="6" placeholder="用大白话写下你想看到的画面、镜头动作、氛围和想要的声音或台词..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
           <div class="prompt-highlight" data-i18n-skip aria-hidden="true"><div class="prompt-highlight-inner"></div></div>
         </div>
         <div class="dh hidden" id="bVidDialogueHint"></div>
@@ -710,7 +712,7 @@
             <button class="btn btn-sm btn-blue" onclick="aiImagePrompt(this)">AI 帮我写</button>
           </div>
         </div>
-        <textarea id="bImgPrompt" rows="5" placeholder="用大白话写下人物、动作、场景、光线和想要的画面风格..." oninput="syncImgField('prompt', this.value)" onblur="captureDraftPrompt('image', this.value)"></textarea>
+        <textarea id="bImgPrompt" rows="6" placeholder="用大白话写下人物、动作、场景、光线和想要的画面风格..." oninput="syncImgField('prompt', this.value)" onblur="captureDraftPrompt('image', this.value)"></textarea>
         <details class="bw-tools-fold">
           <summary>更多写作小工具（摄影模板 / 放大 / 复用）</summary>
           <div class="bw-tools-body stack" style="gap:8px;">
@@ -731,7 +733,7 @@
 
       <div class="card" id="bImgMediaCard" data-bw-panel="media">
         <div class="step-hd">
-          <div class="step-t"><span class="step-n">1</span>参考图与底图（可选 · 支持锁脸或换装）</div>
+          <div class="step-t"><span class="step-n" id="bImgMediaStepNum">02</span>参考图与底图（可选 · 支持锁脸或换装）</div>
           <span class="badge b-green" id="bImgEngineBadge">检测生图底座...</span>
         </div>
         <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
@@ -969,9 +971,10 @@
         </div>
       </details>
     </div>
+    </div>
   </div>
 
-  <div id="begStageHost"></div>
+  <div id="begStageHost" class="bw-gallery-section"></div>
 </main>
 
 <!-- ========================================================================= -->
@@ -4174,6 +4177,8 @@
 
 <!-- Global Preset Workshop Modals Host (Save / Universal Importer / Eiga Handoff) -->
 <div id="pwGlobalModalsHost"></div>
+<!-- Beginner Result Enlarged Lightbox Host -->
+<div id="bwLightboxHost"></div>
 
 <!-- Reference Image Lightbox -->
 <div class="lightbox" id="imgLightbox" onclick="closePreview()">
@@ -4208,6 +4213,7 @@
     "tela/components/stage-gallery": "/static/js/components/stage-gallery.js",
     "tela/workspaces/preflight-queue": "/static/js/workspaces/preflight-queue.js",
     "tela/workspaces/preset-workshop": "/static/js/workspaces/preset-workshop.js",
+    "tela/workspaces/beginner-wizard": "/static/js/workspaces/beginner-wizard.js",
     "tela/main": "/static/js/main.js"
   }
 }
