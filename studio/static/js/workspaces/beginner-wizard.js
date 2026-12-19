@@ -240,7 +240,7 @@ function _bwRenderRail(t) {
       </div>
       ${miss ? `<button type="button" class="bw-rail-miss" onclick="openModelsHighlight('${esc(miss.pkgId || '')}')">⚠ ${esc(_bwCleanMissLabel(miss))} · 去补齐</button>` : ''}
       <div class="bw-rail-preset-ops">
-        <button type="button" class="pw-icon-btn" onclick="openPresetWorkshop('${t}')">微调</button>
+        <button type="button" class="pw-icon-btn" onclick="openPresetWorkshop('${t}', 'edit')">微调</button>
         <button type="button" class="pw-icon-btn" onclick="pwWizBackToChoose('${t}')">换方案</button>
       </div>
     </div>` : ''}
@@ -317,11 +317,11 @@ export function renderBeginnerPresetDocks() {
               <div class="bw-manual-strip">
                 <div class="bw-manual-txt">
                   <div class="bw-manual-title">🛠️ 自己手动搭配方案 / 导入他人配置</div>
-                  <div class="bw-manual-sub">可去配置工坊或专业模式自配，也可直接拖入 <b>.tela-preset.json</b> 或 <b>ComfyUI .json</b></div>
+                  <div class="bw-manual-sub">可去配置中心或专业模式自配，也可直接拖入 <b>.tela-preset.json</b> 或 <b>ComfyUI .json</b></div>
                 </div>
                 <div class="bw-manual-ops">
                   <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('${t}')">📥 导入配置 / ComfyUI</button>
-                  <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('${t}')">⚡ 去配置工坊自己搭</button>
+                  <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('${t}', 'new')">⚡ 去配置中心自己搭</button>
                   <button type="button" class="btn btn-sm" onclick="setMode('pro', true)">去专业模式调参</button>
                 </div>
               </div>

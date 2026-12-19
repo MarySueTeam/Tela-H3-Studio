@@ -110,9 +110,9 @@
       <button class="mode-btn" id="btn-pro" onclick="setMode('pro', true)">专业模式</button>
     </div>
     <button type="button" class="btn" id="btnTaskDrawer" onclick="openTaskDrawer('queue')">任务队列<span class="q-badge idle mono" id="taskDrawerBadge" data-i18n-skip>0</span></button>
-    <button type="button" class="btn btn-workshop-top" id="btnOpenWorkshop" title="打开独立全屏配置工坊：新手推荐大卡 / 5大模块化插槽 / 保存分享" onclick="togglePresetWorkshop()">
+    <button type="button" class="btn btn-workshop-top" id="btnOpenWorkshop" title="打开配置中心：统一管理全部配置并查看本机能不能稳跑" onclick="togglePresetWorkshop()">
       <span data-i18n-skip>⚡</span>
-      <span>配置工坊</span>
+      <span>配置中心</span>
     </button>
     <button type="button" class="btn btn-canvas-exp" id="btnOpenCanvas" title="打开无限画布（实验性测试模块 · Beta）" onclick="openExperimentalCanvas()">
       <span data-i18n-skip>∞</span>
@@ -193,9 +193,9 @@
 </div>
 
 <!-- ========================================================================= -->
-<!-- WORKSPACE 0: STANDALONE FULL-SCREEN PRESET WORKSHOP (配置工坊)            -->
+<!-- WORKSPACE 0: STANDALONE FULL-SCREEN CONFIGURATION CENTER (配置中心)       -->
 <!-- ========================================================================= -->
-<main class="pw-page hidden" id="presetWorkshopView" aria-label="配置工坊"></main>
+<main class="pw-page hidden" id="presetWorkshopView" aria-label="配置中心"></main>
 
 <!-- ========================================================================= -->
 <!-- WORKSPACE A: BEGINNER MODE (INDEPENDENT RAIL + STEP CANVAS + RESULT WALL) -->
@@ -391,7 +391,7 @@
             </select>
           </div>
           <div id="bSwapLoraWrap">
-            <div class="lbl"><span>切换 LoRA（加速 / 风格）</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('swap')">⚡ 去配置工坊定制 ➔</button></div>
+            <div class="lbl"><span>切换 LoRA（加速 / 风格）</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('swap')">⚡ 去配置中心定制 ➔</button></div>
             <div style="display:flex;gap:8px;align-items:center;min-width:0;">
               <select id="bSwapLora" onchange="syncSwapField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
               <input type="number" id="bSwapLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:66px;flex-shrink:0;" title="LoRA 强度" oninput="syncSwapField('loraStr', this.value)" />
@@ -661,7 +661,7 @@
           </div>
         </div>
         <div>
-          <div class="lbl"><span>推理流派 / 画质配方</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('video')">⚡ 去配置工坊定制 ➔</button></div>
+          <div class="lbl"><span>推理流派 / 画质配方</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('video')">⚡ 去配置中心定制 ➔</button></div>
           <select id="bVidRecipe" onchange="onBeginnerRecipeChange(this.value)">
             <option value="">自动推荐（省心防爆）</option>
           </select>
@@ -824,7 +824,7 @@
           </div>
         </div>
         <div>
-          <div class="lbl"><span>风格 LoRA（可选）</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('image')">⚡ 去配置工坊定制 ➔</button></div>
+          <div class="lbl"><span>风格 LoRA（可选）</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('image')">⚡ 去配置中心定制 ➔</button></div>
           <div style="display:flex;gap:8px;align-items:center;min-width:0;">
             <select id="bImgLora" onchange="syncImgField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
             <input type="number" id="bImgLoraStr" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:66px;flex-shrink:0;" title="LoRA 强度" oninput="syncImgField('loraStr', this.value)" />
@@ -997,7 +997,7 @@
         <div class="pipe-hd">
           <div class="step-t"><span class="pipe-tag mono">01</span>流派、模型与底座</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('video')">⚡ 配置工坊</button>
+            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('video')">⚡ 配置中心</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="pwOpenProCaptureModal('video')" title="把当前专业模式的完整 5 槽参数打包成通用配置卡，供新手模式一键使用或分享">💾 打包存为配置</button>
             <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('video')">📥 导入配置 / ComfyUI</button>
             <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
@@ -1748,7 +1748,7 @@
         <div class="pipe-hd">
           <div class="step-t"><span class="pipe-tag mono">01</span>换人 / 编辑引擎与底座</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('swap')">⚡ 配置工坊</button>
+            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('swap')">⚡ 配置中心</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="pwOpenProCaptureModal('swap')" title="把当前专业换人完整参数打包成配置卡">💾 打包存为配置</button>
             <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('swap')">📥 导入配置</button>
             <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
@@ -2319,7 +2319,7 @@
         <div class="pipe-hd">
           <div class="step-t"><span class="pipe-tag mono">01</span>生图底座与 2D VAE</div>
           <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('image')">⚡ 配置工坊</button>
+            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('image')">⚡ 配置中心</button>
             <button type="button" class="btn btn-sm btn-blue" onclick="pwOpenProCaptureModal('image')" title="把当前专业生图完整参数打包成配置卡">💾 打包存为配置</button>
             <button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('image')">📥 导入配置</button>
             <span class="badge b-green" id="pImgEngineBadge">检测生图底座...</span>
