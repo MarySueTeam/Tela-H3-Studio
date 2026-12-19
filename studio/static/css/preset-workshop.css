@@ -1439,3 +1439,434 @@ html[data-theme="dark"] .bp-source-badge.origin-comfy { color: #6EE7B7; }
 @media (max-width: 600px) {
   .bp-picker-drawer { grid-template-columns: 1fr; }
 }
+
+/* ============================================================================
+ * Guided Step-by-Step Beginner Wizard (引导式新手模式)
+ * ========================================================================== */
+#beginnerView[data-bw-task="video"] #bProSyncNote,
+#beginnerView[data-bw-task="swap"] #bProSyncNote,
+#beginnerView[data-bw-task="image"] #bProSyncNote,
+#beginnerView[data-bw-task="video"] #bVidSubSeg,
+#beginnerView[data-bw-task="video"] #bVidSubmodeHint,
+#beginnerView[data-bw-task="image"] #bImgEngineBadge,
+#beginnerView[data-bw-task="video"] #bOomBar .oom-policy,
+#beginnerView[data-bw-task="swap"] #bOomBar .oom-policy,
+#beginnerView[data-bw-task="image"] #bOomBar .oom-policy,
+#beginnerView[data-bw-missing="1"] #bConflictBox {
+  display: none !important;
+}
+
+#beginnerView[data-bw-step="choose"] [data-bw-panel="media"],
+#beginnerView[data-bw-step="choose"] [data-bw-panel="prompt"],
+#beginnerView[data-bw-step="choose"] [data-bw-panel="finish"],
+#beginnerView[data-bw-step="choose"] #bWizFooter {
+  display: none !important;
+}
+
+#beginnerView[data-bw-step="media"] [data-bw-panel="prompt"],
+#beginnerView[data-bw-step="media"] [data-bw-panel="finish"],
+#beginnerView[data-bw-step="media"] #bWizFooter {
+  display: none !important;
+}
+
+#beginnerView[data-bw-step="prompt"] [data-bw-panel="finish"],
+#beginnerView[data-bw-step="prompt"] #bWizFooter,
+#beginnerView[data-bw-step="prompt"][data-bw-opt-media="0"] [data-bw-panel="media"] {
+  display: none !important;
+}
+#beginnerView[data-bw-step="prompt"][data-bw-opt-media="1"] [data-bw-panel="media"] {
+  order: 5;
+}
+#beginnerView[data-bw-step="prompt"][data-bw-opt-media="1"] [data-bw-panel="media"] > .step-hd,
+#beginnerView[data-bw-step="prompt"][data-bw-opt-media="1"] [data-bw-panel="media"] > .bw-step-nav {
+  display: none !important;
+}
+
+#beginnerView[data-bw-step="finish"] [data-bw-panel="media"],
+#beginnerView[data-bw-step="finish"] [data-bw-panel="prompt"],
+#beginnerView[data-bw-step="finish"] #bOomBar:not(.warn):not(.err) {
+  display: none !important;
+}
+
+/* Entry Screen (Choose Preset Checklist + Manual Setup) */
+.bw-start-card {
+  display: flex;
+  flex-direction: column;
+  gap: 11px;
+  border: 1.5px solid var(--blue-l);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--soft) 100%);
+  transition: border-color 0.16s, box-shadow 0.16s;
+}
+.bw-start-card.is-dragover {
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.25);
+}
+.bw-start-hd {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 8px;
+}
+.bw-start-title {
+  font-size: 15px;
+  font-weight: 800;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+}
+.bw-start-sub {
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+.bw-gpu-tag {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bw-list-cap {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--ink-3);
+  letter-spacing: 0.02em;
+  margin-top: 2px;
+}
+.bw-preset-list {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+}
+.bw-preset-row {
+  width: 100%;
+  text-align: left;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s, transform 0.14s, box-shadow 0.15s;
+}
+.bw-preset-row:hover {
+  border-color: var(--blue);
+  background: var(--blue-s);
+  transform: translateY(-1px);
+  box-shadow: 0 4px 14px rgba(37, 99, 235, 0.10);
+}
+.bw-preset-row.active {
+  border-color: var(--blue);
+  background: var(--blue-s);
+  box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.18);
+}
+.bw-row-ico {
+  width: 34px;
+  height: 34px;
+  border-radius: 10px;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
+}
+.bw-row-body {
+  flex: 1 1 0%;
+  min-width: 0;
+}
+.bw-row-top {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.bw-row-title {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.bw-row-desc {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bw-row-miss {
+  font-size: 10.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: 99px;
+  background: var(--amber-s);
+  border: 1px solid var(--amber-l);
+  color: var(--amber);
+  white-space: nowrap;
+}
+.bw-row-prep {
+  font-size: 11px;
+  font-weight: 700;
+  color: var(--blue);
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+.bw-import-bar {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--line-hover);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  cursor: pointer;
+  transition: 0.15s;
+}
+.bw-import-bar:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-s);
+}
+
+.bw-manual-box {
+  margin-top: 2px;
+  padding: 11px 12px;
+  border-radius: 12px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bw-manual-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.bw-manual-sub {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+.bw-manual-ops {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+
+/* Compact Wizard Header + Clickable Stepper */
+.bw-header-card {
+  padding: 11px 13px !important;
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  border: 1.5px solid var(--blue-l);
+  background: linear-gradient(180deg, var(--surface) 0%, var(--soft) 100%);
+}
+.bw-active-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bw-active-l {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-wrap: wrap;
+  min-width: 0;
+}
+.bw-active-name {
+  font-size: 13.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.bw-active-r {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  flex-shrink: 0;
+}
+.bw-stepper {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding-top: 2px;
+}
+.bw-step-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 10px;
+  border-radius: 99px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-3);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+  white-space: nowrap;
+}
+.bw-step-pill:hover {
+  border-color: var(--blue-l);
+  color: var(--ink);
+}
+.bw-step-pill.active {
+  border-color: var(--blue);
+  background: var(--blue-s);
+  color: var(--blue);
+}
+.bw-step-pill.done {
+  border-color: var(--green-l);
+  background: var(--green-s);
+  color: var(--green);
+}
+.bw-step-dot {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 11px;
+  font-weight: 800;
+}
+.bw-step-pill.active .bw-step-dot {
+  background: var(--blue);
+  border-color: var(--blue);
+  color: #fff;
+}
+.bw-step-pill.done .bw-step-dot {
+  background: var(--green);
+  border-color: var(--green);
+  color: #fff;
+}
+.bw-step-line {
+  flex: 1 1 8px;
+  height: 1.5px;
+  background: var(--line);
+  min-width: 8px;
+}
+
+/* Collapsible Writing Tools & Optional Media & Step Navigation */
+.bw-tools-fold,
+.bw-more-opt {
+  margin-top: 8px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--soft);
+  padding: 6px 10px;
+}
+.bw-tools-fold > summary,
+.bw-more-opt > summary {
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-3);
+  cursor: pointer;
+  user-select: none;
+}
+.bw-tools-fold[open] > summary,
+.bw-more-opt[open] > summary {
+  color: var(--ink-2);
+  margin-bottom: 8px;
+}
+.bw-opt-media-btn {
+  margin-top: 9px;
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1.5px dashed var(--line-hover);
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  text-align: left;
+  transition: 0.14s;
+}
+.bw-opt-media-btn:hover {
+  border-color: var(--blue);
+  color: var(--blue);
+  background: var(--blue-s);
+}
+.bw-opt-media-btn.has-ref {
+  border-style: solid;
+  border-color: var(--green-l);
+  background: var(--green-s);
+  color: var(--green);
+}
+.bw-step-nav {
+  margin-top: 12px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.bw-next-btn {
+  padding: 8px 16px !important;
+  font-size: 13px !important;
+  font-weight: 800 !important;
+}
+.bw-back-cta {
+  padding: 0 14px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+.bw-summary-bar {
+  width: 100%;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  cursor: pointer;
+  text-align: left;
+  transition: 0.14s;
+}
+.bw-summary-bar:hover {
+  border-color: var(--blue-l);
+  background: var(--blue-s);
+}
+.bw-sum-lbl {
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--ink-3);
+  white-space: nowrap;
+}
+.bw-sum-val {
+  flex: 1 1 0%;
+  min-width: 0;
+  font-size: 12px;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.bw-sum-edit {
+  font-size: 11.5px;
+  font-weight: 700;
+  color: var(--blue);
+  white-space: nowrap;
+}

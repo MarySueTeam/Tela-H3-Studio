@@ -212,8 +212,8 @@
     <!-- ===== BEGINNER: SWAP ===== -->
     <div id="b-swap" class="stack">
       <div id="bPresetDock-swap"></div>
-      <div class="card">
-        <div class="step-hd"><div class="step-t"><span class="step-n">2</span>上传角色照片与原视频</div></div>
+      <div class="card" id="bSwapMediaCard" data-bw-panel="media">
+        <div class="step-hd"><div class="step-t"><span class="step-n">1</span>上传角色照片与原视频</div></div>
         <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
           <div class="seg" id="bSwapEngineSeg">
             <button class="seg-item active" data-val="ref2va" onclick="setSwapEngine('ref2va')">Ref2VA 经典换人</button>
@@ -247,13 +247,13 @@
           </div>
           <div class="pill-row" id="bsRefmodList"></div>
         </div>
+        <div class="bw-step-nav" id="bWizNav-swap-media"></div>
       </div>
 
-      <div class="card stack" style="gap:10px;">
+      <div class="card stack" id="bSwapPromptCard" data-bw-panel="prompt" style="gap:10px;">
         <div class="step-hd" style="margin-bottom:0;">
-          <div class="step-t"><span class="step-n">3</span><span id="bSwapStep2Title">告诉 AI 怎么换（可选）</span></div>
+          <div class="step-t"><span class="step-n">2</span><span id="bSwapStep2Title">告诉 AI 怎么换（可选）</span></div>
           <div style="display:flex;gap:5px;align-items:center;">
-            <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('swap')">提示词参考</button>
             <button type="button" class="btn btn-sm btn-blue" id="bSwapWatchPromptBtn" onclick="aiWatchSwapPrompt(this)">AI 看片写词</button>
           </div>
         </div>
@@ -262,7 +262,6 @@
             <div class="lbl">原视频里要换掉谁 <span class="sub">单人可留空</span></div>
             <div style="display:flex;gap:6px;">
               <input type="text" id="bSwapTarget" placeholder="如：中间穿白衬衫的男生（单人镜头留空）" oninput="syncSwapField('target', this.value)" />
-              <button type="button" class="btn btn-sm" id="bSwapDetectCutsBtn" onclick="detectSwapGuideCuts()">检测切镜</button>
               <button class="btn btn-sm btn-blue" onclick="aiAnalyzeSwap('video', this)">AI 识别</button>
             </div>
             <div class="sub" id="bSwapShotNote" style="margin-top:4px;"></div>
@@ -274,30 +273,39 @@
               <button class="btn btn-sm btn-blue" onclick="aiAnalyzeSwap('role', this)">AI 识别</button>
             </div>
           </div>
-          <div class="seg" id="bSwapCharSeg">
-            <button class="seg-item active" data-val="realistic" onclick="setSwapCharType('realistic')">真人写实</button>
-            <button class="seg-item" data-val="cartoon_3d" onclick="setSwapCharType('cartoon_3d')">3D 卡通 / Q版</button>
-            <button class="seg-item" data-val="anime" onclick="setSwapCharType('anime')">二次元动漫</button>
-          </div>
-          <label style="font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;cursor:pointer;">
-            <input type="checkbox" id="bSwapTurn" onchange="syncSwapField('turn', this.checked)" /> 角色参考图是三视图 / 多角度设定图
-          </label>
-          <div id="bSwapAiBox">
-            <details class="fold swap-ai-inputs-fold">
-              <summary><span>写词输入项管理</span><span class="sub" id="bSwapAiInputsCount"></span></summary>
-              <div class="swap-ai-inputs-box stack" style="gap:7px;margin-top:8px;">
-                <div class="swap-ai-chip-row" id="bSwapAiInputsSummary"></div>
-                <div>
-                  <div class="lbl" style="margin-bottom:4px;">场景/镜头补充说明（可选，供 AI 写词参考）</div>
-                  <input type="text" id="bSwapSceneNote" placeholder="例如：低机位跟拍、霓虹雨夜反光、保持背景火光不动" oninput="syncSwapField('sceneNote', this.value)" />
-                </div>
+          <details class="bw-tools-fold">
+            <summary>更多换人细节与工具（可选）</summary>
+            <div class="bw-tools-body stack" style="gap:9px;">
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button type="button" class="btn btn-sm" id="bSwapDetectCutsBtn" onclick="detectSwapGuideCuts()">检测切镜</button>
+                <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('swap')">提示词参考</button>
               </div>
-            </details>
-          </div>
+              <div class="seg" id="bSwapCharSeg">
+                <button class="seg-item active" data-val="realistic" onclick="setSwapCharType('realistic')">真人写实</button>
+                <button class="seg-item" data-val="cartoon_3d" onclick="setSwapCharType('cartoon_3d')">3D 卡通 / Q版</button>
+                <button class="seg-item" data-val="anime" onclick="setSwapCharType('anime')">二次元动漫</button>
+              </div>
+              <label style="font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="bSwapTurn" onchange="syncSwapField('turn', this.checked)" /> 角色参考图是三视图 / 多角度设定图
+              </label>
+              <div id="bSwapAiBox">
+                <details class="fold swap-ai-inputs-fold">
+                  <summary><span>写词输入项管理</span><span class="sub" id="bSwapAiInputsCount"></span></summary>
+                  <div class="swap-ai-inputs-box stack" style="gap:7px;margin-top:8px;">
+                    <div class="swap-ai-chip-row" id="bSwapAiInputsSummary"></div>
+                    <div>
+                      <div class="lbl" style="margin-bottom:4px;">场景/镜头补充说明（可选，供 AI 写词参考）</div>
+                      <input type="text" id="bSwapSceneNote" placeholder="例如：低机位跟拍、霓虹雨夜反光、保持背景火光不动" oninput="syncSwapField('sceneNote', this.value)" />
+                    </div>
+                  </div>
+                </details>
+              </div>
+            </div>
+          </details>
         </div>
         <div id="bSwapEditFields" class="hidden">
           <div class="lbl"><span>描述要修改的内容（如移除物体、换景、局部修改）</span><div style="display:flex;gap:5px;align-items:center;"><button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('bSwapEditPrompt','编辑指令（可放大编写）',{noCut:true})">⤢ 放大</button><button type="button" class="btn btn-sm btn-blue" onclick="aiPolishSwap(this)">AI 写词 / 扩写</button></div></div>
-          <textarea id="bSwapEditPrompt" rows="3" placeholder="例如：移除山坡上的风力发电机，保持天空光线与镜头运动不变..." oninput="syncSwapField('customPrompt', this.value)" onblur="captureDraftPrompt('swap', this.value)"></textarea>
+          <textarea id="bSwapEditPrompt" rows="4" placeholder="例如：移除山坡上的风力发电机，保持天空光线与镜头运动不变..." oninput="syncSwapField('customPrompt', this.value)" onblur="captureDraftPrompt('swap', this.value)"></textarea>
           <details class="ph-fold" data-prompt-kind="swap">
             <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('swap', this)">+ 保存当前</button></summary>
             <div class="ph-body"></div>
@@ -308,9 +316,10 @@
           <input type="text" class="mono" id="bSwapPins" placeholder="留空，或填帧号如 12,184 / none,0" oninput="syncSwapField('pins', this.value)" />
           <div class="field-hint" id="bSwapPinsHint"></div>
         </div>
+        <div class="bw-step-nav" id="bWizNav-swap-prompt"></div>
       </div>
 
-      <div id="bIntentCard-swap"></div>
+      <div id="bIntentCard-swap" data-bw-panel="finish"></div>
       <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
         <div class="card stack" style="gap:11px;">
         <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">3</span>画幅、时长与 LoRA</div></div>
@@ -419,9 +428,9 @@
     <!-- ===== BEGINNER: VIDEO GEN ===== -->
     <div id="b-video" class="stack hidden">
       <div id="bPresetDock-video"></div>
-      <div class="card">
+      <div class="card" id="bVidMediaCard" data-bw-panel="media">
         <div class="step-hd">
-          <div class="step-t"><span class="step-n">2</span>上传素材（按所选配置自动匹配）</div>
+          <div class="step-t"><span class="step-n">1</span>上传所需素材</div>
         </div>
         <div class="seg" id="bVidSubSeg" style="margin-bottom:6px;">
           <button class="seg-item active" data-val="standard" onclick="setVidSubmode('standard')">文生 / 单图</button>
@@ -536,32 +545,42 @@
           <div class="pill-row" id="bvRefmodList" style="margin-top:6px;"></div>
         </div>
         </div>
+        <div class="bw-step-nav" id="bWizNav-video-media"></div>
       </div>
 
-      <div class="card" id="bVidPromptCard">
+      <div class="card" id="bVidPromptCard" data-bw-panel="prompt">
         <div class="step-hd">
-          <div class="step-t"><span class="step-n">3</span>描述画面与声音</div>
-          <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
-            <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('video')">提示词参考</button>
-            <button type="button" class="btn btn-sm" onclick="insertDialogueTemplate('bVidPrompt')" title="插入说话人台词模板：支持 (S1) says: &lt;d&gt;[Chinese] ...&lt;/d&gt;">+ 台词</button>
-            <button class="btn btn-sm" onclick="insertCutSymbol()" title="插入 || 分窗符：仅在需要分段接力生成时使用；不加 || 默认整段一次直出">+ ||</button>
-            <label class="dh-toggle" title="高亮说话人与 &lt;d&gt;...&lt;/d&gt; 台词块"><input type="checkbox" id="bVidDhToggle" checked onchange="toggleDialogueHighlight(this.checked)" /> 台词高亮</label>
-            <button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('bVidPrompt','视频分镜提示词')">⤢ 放大</button>
+          <div class="step-t"><span class="step-n" id="bVidPromptStepNum">1</span>描述你想生成的画面和声音</div>
+          <div style="display:flex;gap:5px;align-items:center;">
             <button class="btn btn-sm btn-blue" onclick="aiVideoPrompt(this)">AI 帮我写</button>
           </div>
         </div>
         <div class="prompt-highlight-wrap" id="bVidPromptHighlightWrap">
-          <textarea id="bVidPrompt" rows="3" placeholder="描述镜头运动、主体动作、环境氛围与想要的声音或台词（如 (S1) says: &lt;d&gt;[Chinese] 台词&lt;/d&gt;）..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
+          <textarea id="bVidPrompt" rows="5" placeholder="用大白话写下你想看到的画面、镜头动作、氛围和想要的声音或台词..." oninput="syncVidField('prompt', this.value)" onblur="captureDraftPrompt('video', this.value)"></textarea>
           <div class="prompt-highlight" data-i18n-skip aria-hidden="true"><div class="prompt-highlight-inner"></div></div>
         </div>
         <div class="dh hidden" id="bVidDialogueHint"></div>
-        <details class="ph-fold" data-prompt-kind="video">
-          <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('video', this)">+ 保存当前</button></summary>
-          <div class="ph-body"></div>
+        <details class="bw-tools-fold">
+          <summary>更多写作小工具（台词 / 放大 / 复用）</summary>
+          <div class="bw-tools-body stack" style="gap:8px;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('video')">提示词参考</button>
+              <button type="button" class="btn btn-sm" onclick="insertDialogueTemplate('bVidPrompt')" title="插入说话人台词模板：支持 (S1) says: &lt;d&gt;[Chinese] ...&lt;/d&gt;">+ 台词</button>
+              <button class="btn btn-sm" onclick="insertCutSymbol()" title="插入 || 分窗符：仅在需要分段接力生成时使用；不加 || 默认整段一次直出">+ ||</button>
+              <label class="dh-toggle" title="高亮说话人与 &lt;d&gt;...&lt;/d&gt; 台词块"><input type="checkbox" id="bVidDhToggle" checked onchange="toggleDialogueHighlight(this.checked)" /> 台词高亮</label>
+              <button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('bVidPrompt','视频分镜提示词')">⤢ 放大</button>
+            </div>
+            <details class="ph-fold" data-prompt-kind="video">
+              <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('video', this)">+ 保存当前</button></summary>
+              <div class="ph-body"></div>
+            </details>
+          </div>
         </details>
+        <div id="bVidOptMediaSlot"></div>
+        <div class="bw-step-nav" id="bWizNav-video-prompt"></div>
       </div>
 
-      <div id="bIntentCard-video"></div>
+      <div id="bIntentCard-video" data-bw-panel="finish"></div>
       <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
       <div class="card stack" style="gap:11px;">
         <div class="step-hd" style="margin-bottom:0;">
@@ -684,26 +703,35 @@
     <!-- ===== BEGINNER: IMAGE GEN ===== -->
     <div id="b-image" class="stack hidden">
       <div id="bPresetDock-image"></div>
-      <div class="card">
+      <div class="card" id="bImgPromptCard" data-bw-panel="prompt">
         <div class="step-hd">
-          <div class="step-t"><span class="step-n">2</span>描述想画的内容</div>
+          <div class="step-t"><span class="step-n" id="bImgPromptStepNum">1</span>描述你想画的画面</div>
           <div style="display:flex;gap:5px;">
-            <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('image')">提示词参考</button>
-            <button class="btn btn-sm" onclick="fillImgTemplate()">摄影模板</button>
-            <button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('bImgPrompt','生图画面描述',{noCut:true})">⤢ 放大</button>
             <button class="btn btn-sm btn-blue" onclick="aiImagePrompt(this)">AI 帮我写</button>
           </div>
         </div>
-        <textarea id="bImgPrompt" rows="3" placeholder="描述构图景别、主体服饰、光线氛围与光学镜头质感..." oninput="syncImgField('prompt', this.value)" onblur="captureDraftPrompt('image', this.value)"></textarea>
-        <details class="ph-fold" data-prompt-kind="image">
-          <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('image', this)">+ 保存当前</button></summary>
-          <div class="ph-body"></div>
+        <textarea id="bImgPrompt" rows="5" placeholder="用大白话写下人物、动作、场景、光线和想要的画面风格..." oninput="syncImgField('prompt', this.value)" onblur="captureDraftPrompt('image', this.value)"></textarea>
+        <details class="bw-tools-fold">
+          <summary>更多写作小工具（摄影模板 / 放大 / 复用）</summary>
+          <div class="bw-tools-body stack" style="gap:8px;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('image')">提示词参考</button>
+              <button class="btn btn-sm" onclick="fillImgTemplate()">摄影模板</button>
+              <button type="button" class="btn btn-sm prompt-exp-btn" onclick="openPromptExpand('bImgPrompt','生图画面描述',{noCut:true})">⤢ 放大</button>
+            </div>
+            <details class="ph-fold" data-prompt-kind="image">
+              <summary><span class="ph-sum-l">提示词复用 <span class="sub mono ph-cnt"></span></span><button type="button" class="btn btn-sm" style="padding:2px 8px;font-size:11px;" onclick="event.preventDefault();event.stopPropagation();saveCurrentPrompt('image', this)">+ 保存当前</button></summary>
+              <div class="ph-body"></div>
+            </details>
+          </div>
         </details>
+        <div id="bImgOptMediaSlot"></div>
+        <div class="bw-step-nav" id="bWizNav-image-prompt"></div>
       </div>
 
-      <div class="card">
+      <div class="card" id="bImgMediaCard" data-bw-panel="media">
         <div class="step-hd">
-          <div class="step-t"><span class="step-n">3</span>参考图（可选 · 支持锁脸或换装）</div>
+          <div class="step-t"><span class="step-n">1</span>参考图与底图（可选 · 支持锁脸或换装）</div>
           <span class="badge b-green" id="bImgEngineBadge">检测生图底座...</span>
         </div>
         <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
@@ -741,9 +769,10 @@
           </div>
           <div class="pill-row" id="biRefmodList"></div>
         </div>
+        <div class="bw-step-nav" id="bWizNav-image-media"></div>
       </div>
 
-      <div id="bIntentCard-image"></div>
+      <div id="bIntentCard-image" data-bw-panel="finish"></div>
       <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
       <div class="card stack" style="gap:11px;">
         <div class="step-hd" style="margin-bottom:0;">
@@ -885,53 +914,60 @@
       </div>
     </div>
 
-    <!-- Pro-to-Beginner Sync Notice + Real-Time Conflict Guard (Beginner) -->
-    <div class="sync-note hidden" id="bProSyncNote">
-      <span id="bProSyncTxt">当前沿用专业模式流派参数（已开启显存安全保护）</span>
-      <button class="btn btn-sm" onclick="resetBeginnerAuto()">恢复新手自动</button>
-    </div>
-    <div class="conflict-box hidden" id="bConflictBox"></div>
-
-    <!-- Real-Hardware OOM Guard Bar (Beginner) -->
-    <div class="oom-bar" id="bOomBar">
-      <div class="oom-txt-col">
-        <span id="bOomTxt">正在检测显卡与内存状态...</span>
-        <div class="oom-policy mono hidden" id="bOomPolicy"></div>
+    <!-- Wizard Footer (Only visible on final step for Video/Swap/Image, or always for Upscale) -->
+    <div id="bWizFooter" class="stack" style="gap:10px;">
+      <div class="sync-note hidden" id="bProSyncNote">
+        <span id="bProSyncTxt">当前沿用专业模式流派参数（已开启显存安全保护）</span>
+        <button class="btn btn-sm" onclick="resetBeginnerAuto()">恢复新手自动</button>
       </div>
-      <button class="btn btn-sm hidden" id="bOomFix" onclick="autoFixOom()">一键防爆</button>
-    </div>
+      <div class="conflict-box hidden" id="bConflictBox"></div>
 
-    <!-- Batch Count, Seed Strategy & Optional Output Filename (Beginner) -->
-    <div class="batch-bar">
-      <label>连跑次数
-        <select id="bBatchCount" class="mono" onchange="syncBatchField('count', this.value)">
-          <option value="1" selected>×1</option>
-          <option value="2">×2</option>
-          <option value="3">×3</option>
-          <option value="4">×4</option>
-          <option value="5">×5</option>
-          <option value="6">×6</option>
-          <option value="8">×8</option>
-          <option value="10">×10</option>
-        </select>
-      </label>
-      <label id="bBatchSeedWrap" class="hidden">种子策略
-        <select id="bBatchSeedMode" onchange="syncBatchField('seedMode', this.value)">
-          <option value="random">随机抽卡</option>
-          <option value="increment">递增种子</option>
-          <option value="same">固定同种子</option>
-        </select>
-      </label>
-      <input type="text" id="bOutName" placeholder="自定义文件名（可选，如 ep01/shot01）" oninput="syncBatchField('outName', this.value)" />
-    </div>
+      <div class="oom-bar" id="bOomBar">
+        <div class="oom-txt-col">
+          <span id="bOomTxt">正在检测显卡与内存状态...</span>
+          <div class="oom-policy mono hidden" id="bOomPolicy"></div>
+        </div>
+        <button class="btn btn-sm hidden" id="bOomFix" onclick="autoFixOom()">一键防爆</button>
+      </div>
 
-    <div class="model-readiness" id="bModelReadiness" role="status">
-      <span>正在检查当前模式的模型…</span>
-      <button type="button" class="btn btn-sm hidden" onclick="openModelReadinessDetails()">查看缺失项</button>
-    </div>
-    <div class="cta-row">
-      <button class="btn-primary" id="bCta" disabled aria-describedby="bModelReadiness" onclick="submitGeneration()">开始人物替换</button>
-      <button type="button" class="btn-queue-add" id="bQueueAdd" disabled aria-describedby="bModelReadiness" title="将当前参数加入批量队列，不打断正在运行的任务" onclick="submitGeneration(false, true)">+ 加入队列</button>
+      <div class="model-readiness" id="bModelReadiness" role="status">
+        <span>正在检查当前模式的模型…</span>
+        <button type="button" class="btn btn-sm hidden" onclick="openModelReadinessDetails()">查看缺失项</button>
+      </div>
+
+      <div class="cta-row">
+        <button type="button" class="btn bw-back-cta hidden" id="bWizBackFinish" onclick="pwWizPrev()">← 上一步</button>
+        <button class="btn-primary" id="bCta" disabled aria-describedby="bModelReadiness" onclick="submitGeneration()">开始人物替换</button>
+      </div>
+
+      <details class="bw-more-opt" id="bWizMoreOpt">
+        <summary>更多选项（连跑次数 / 文件名 / 加入队列）</summary>
+        <div class="bw-more-opt-body stack" style="gap:8px;">
+          <div class="batch-bar">
+            <label>连跑次数
+              <select id="bBatchCount" class="mono" onchange="syncBatchField('count', this.value)">
+                <option value="1" selected>×1</option>
+                <option value="2">×2</option>
+                <option value="3">×3</option>
+                <option value="4">×4</option>
+                <option value="5">×5</option>
+                <option value="6">×6</option>
+                <option value="8">×8</option>
+                <option value="10">×10</option>
+              </select>
+            </label>
+            <label id="bBatchSeedWrap" class="hidden">种子策略
+              <select id="bBatchSeedMode" onchange="syncBatchField('seedMode', this.value)">
+                <option value="random">随机抽卡</option>
+                <option value="increment">递增种子</option>
+                <option value="same">固定同种子</option>
+              </select>
+            </label>
+            <input type="text" id="bOutName" placeholder="自定义文件名（可选，如 ep01/shot01）" oninput="syncBatchField('outName', this.value)" />
+          </div>
+          <button type="button" class="btn-queue-add" id="bQueueAdd" disabled aria-describedby="bModelReadiness" title="将当前参数加入批量队列，不打断正在运行的任务" onclick="submitGeneration(false, true)">+ 加入队列</button>
+        </div>
+      </details>
     </div>
   </div>
 
