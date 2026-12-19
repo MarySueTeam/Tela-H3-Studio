@@ -267,6 +267,16 @@ def api_save_recipe(req: SaveRecipeReq) -> dict[str, Any]:
     rid = req.id.strip() or f"custom_{int(time.time() * 1000)}"
     if any(b["id"] == rid for b in BUILTIN_RECIPES):
         rid = f"custom_{int(time.time() * 1000)}"
+    target_task = str(req.target_task or "video").strip().lower()
+    if target_task not in ("video", "image", "swap"):
+        target_task = "video"
+    try:
+        rec_vram = int(req.recommended_vram_gb or 12)
+    except (TypeError, ValueError):
+        rec_vram = 12
+    rec_vram = max(8, min(32, rec_vram))
+    scene_tags = [str(t).strip()[:24] for t in (req.scene_tags or []) if str(t).strip()][:8]
+    slots_payload = req.slots if isinstance(req.slots, dict) else {}
     entry = {
         "id": rid,
         "name": name,
@@ -275,6 +285,11 @@ def api_save_recipe(req: SaveRecipeReq) -> dict[str, Any]:
         "source": req.source or "custom",
         "desc": req.desc.strip() or "用户自定义/工作流导入采样配方",
         "saved_at": datetime.datetime.now().strftime("%Y-%m-%d %H:%M"),
+        "schema_version": 2 if int(req.schema_version or 2) >= 2 else 1,
+        "target_task": target_task,
+        "recommended_vram_gb": rec_vram,
+        "scene_tags": scene_tags,
+        "slots": slots_payload,
         "params": req.params,
     }
     user_list = [r for r in user_list if r.get("id") != rid]

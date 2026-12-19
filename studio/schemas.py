@@ -321,7 +321,12 @@ class SaveRecipeReq(MigratedModel):
     desc: str = ""
     badge: str = "已保存配方"
     source: str = "custom"
-    params: dict[str, Any]
+    params: dict[str, Any] = Field(default_factory=dict)
+    schema_version: int = 2
+    target_task: str = "video"
+    recommended_vram_gb: int = 12
+    scene_tags: list[str] = Field(default_factory=list)
+    slots: dict[str, Any] = Field(default_factory=dict)
 
 
 class PromptItemReq(MigratedModel):

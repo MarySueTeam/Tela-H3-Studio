@@ -54,6 +54,7 @@ import {
   loadRecipes,
   schedulePreview,
 } from './workspaces/preflight-queue.js';
+import { initPresetWorkshop } from './workspaces/preset-workshop.js';
 
 globalThis.__telaState = state;
 
@@ -101,6 +102,7 @@ export async function bootStudioApp() {
   await Promise.all([loadStatus(), loadRecipes(), loadPromptBank(), loadGallery()]);
   syncOfficialAndIntegrityUi(store.appStatus);
   restoreWorkspacePrefs();
+  initPresetWorkshop();
   syncAllSearchSelects();
   store._workspacePrefsReady = true;
   schedulePreview(true);

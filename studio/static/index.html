@@ -18,6 +18,7 @@
 <link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.6" />
 <link rel="stylesheet" href="/static/css/components.css?v=0.5.6" />
 <link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.6" />
+<link rel="stylesheet" href="/static/css/preset-workshop.css?v=0.5.6" />
 <link rel="stylesheet" href="/static/i18n.css?v=0.5.6" />
 <script data-compat-init>
 (() => {
@@ -109,6 +110,10 @@
       <button class="mode-btn" id="btn-pro" onclick="setMode('pro', true)">专业模式</button>
     </div>
     <button type="button" class="btn" id="btnTaskDrawer" onclick="openTaskDrawer('queue')">任务队列<span class="q-badge idle mono" id="taskDrawerBadge" data-i18n-skip>0</span></button>
+    <button type="button" class="btn btn-workshop-top" id="btnOpenWorkshop" title="打开独立全屏配置工坊：新手推荐大卡 / 5大模块化插槽 / 保存分享" onclick="togglePresetWorkshop()">
+      <span data-i18n-skip>⚡</span>
+      <span>配置工坊</span>
+    </button>
     <button type="button" class="btn btn-canvas-exp" id="btnOpenCanvas" title="打开无限画布（实验性测试模块 · Beta）" onclick="openExperimentalCanvas()">
       <span data-i18n-skip>∞</span>
       <span class="canvas-btn-txt">无限画布</span>
@@ -186,6 +191,11 @@
     <div class="term-box mono" id="termBox"></div>
   </div>
 </div>
+
+<!-- ========================================================================= -->
+<!-- WORKSPACE 0: STANDALONE FULL-SCREEN PRESET WORKSHOP (配置工坊)            -->
+<!-- ========================================================================= -->
+<main class="pw-page hidden" id="presetWorkshopView" aria-label="配置工坊"></main>
 
 <!-- ========================================================================= -->
 <!-- WORKSPACE A: BEGINNER MODE                                                -->
@@ -368,7 +378,7 @@
             </select>
           </div>
           <div id="bSwapLoraWrap">
-            <div class="lbl">切换 LoRA（加速 / 风格）</div>
+            <div class="lbl"><span>切换 LoRA（加速 / 风格）</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('swap')">⚡ 去配置工坊定制 ➔</button></div>
             <div style="display:flex;gap:8px;align-items:center;min-width:0;">
               <select id="bSwapLora" onchange="syncSwapField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
               <input type="number" id="bSwapLoraStr" class="mono" value="1.0" step="0.1" min="0" max="2.0" style="width:66px;flex-shrink:0;" title="LoRA 强度" oninput="syncSwapField('loraStr', this.value)" />
@@ -620,7 +630,7 @@
           </div>
         </div>
         <div>
-          <div class="lbl"><span>推理流派 / 画质配方</span><span class="sub">与专业模式实时互通</span></div>
+          <div class="lbl"><span>推理流派 / 画质配方</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('video')">⚡ 去配置工坊定制 ➔</button></div>
           <select id="bVidRecipe" onchange="onBeginnerRecipeChange(this.value)">
             <option value="">自动推荐（省心防爆）</option>
           </select>
@@ -767,7 +777,7 @@
           </div>
         </div>
         <div>
-          <div class="lbl">风格 LoRA（可选）</div>
+          <div class="lbl"><span>风格 LoRA（可选）</span><button type="button" class="btn-go-workshop" onclick="openPresetWorkshop('image')">⚡ 去配置工坊定制 ➔</button></div>
           <div style="display:flex;gap:8px;align-items:center;min-width:0;">
             <select id="bImgLora" onchange="syncImgField('lora', this.value)" style="flex:1 1 0%;min-width:0;"></select>
             <input type="number" id="bImgLoraStr" class="mono" value="0.8" step="0.1" min="0" max="2.0" style="width:66px;flex-shrink:0;" title="LoRA 强度" oninput="syncImgField('loraStr', this.value)" />
@@ -931,6 +941,7 @@
         <div class="pipe-hd">
           <div class="step-t"><span class="pipe-tag mono">01</span>流派、模型与底座</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('video')">⚡ 配置工坊</button>
             <button class="btn btn-sm" onclick="saveCurrentAsRecipe()">存为配方</button>
             <button class="btn btn-sm btn-blue" onclick="openModal('comfyModal')">导入 ComfyUI</button>
             <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
@@ -1680,7 +1691,10 @@
       <section class="card" id="ps-1">
         <div class="pipe-hd">
           <div class="step-t"><span class="pipe-tag mono">01</span>换人 / 编辑引擎与底座</div>
-          <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
+          <div style="display:flex;gap:5px;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('swap')">⚡ 配置工坊</button>
+            <button class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button>
+          </div>
         </div>
         <div class="stack" style="gap:10px;">
           <div class="seg" id="pSwapEngineSeg">
@@ -2246,7 +2260,10 @@
       <section class="card" id="pi-1">
         <div class="pipe-hd">
           <div class="step-t"><span class="pipe-tag mono">01</span>生图底座与 2D VAE</div>
-          <span class="badge b-green" id="pImgEngineBadge">检测生图底座...</span>
+          <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+            <button type="button" class="btn btn-sm btn-go-workshop" onclick="openPresetWorkshop('image')">⚡ 配置工坊</button>
+            <span class="badge b-green" id="pImgEngineBadge">检测生图底座...</span>
+          </div>
         </div>
         <div class="sub" id="pImgEngineNote" style="margin:-6px 0 10px;line-height:1.5;">默认优先调用原生 H3-Image (6步 PDD · 4–16MP)，仅本机未安装时自动向下兼容降级为视频底座出单帧。</div>
         <div class="stack" style="gap:10px;">
@@ -4130,6 +4147,7 @@
     "tela/workspaces/video-swap": "/static/js/workspaces/video-swap.js",
     "tela/components/stage-gallery": "/static/js/components/stage-gallery.js",
     "tela/workspaces/preflight-queue": "/static/js/workspaces/preflight-queue.js",
+    "tela/workspaces/preset-workshop": "/static/js/workspaces/preset-workshop.js",
     "tela/main": "/static/js/main.js"
   }
 }
