@@ -564,7 +564,7 @@ export function renderBeginnerPresetDocks() {
             </div>
             <div class="bp-active-desc">${esc(ap?.desc || '已按本机显卡开启自动省心防爆；点选下方大卡或拖入别人的配置卡，即可一键套用全套参数直接生成。')}</div>
             <div class="bp-pill-strip">${chips.map(c => `<span class="bp-cap-chip">${esc(c)}</span>`).join('')}</div>
-            ${miss ? `<button type="button" class="bp-miss-bar" onclick="openModelsHighlight('${esc(miss.pkgId || '')}')"><span>⚠ ${esc(miss.label)}</span><span>去补齐 ➔</span></button>` : ''}
+            ${miss ? `<button type="button" class="bp-miss-bar" onclick="openModelsHighlight('${esc(miss.pkgId || '')}')"><span>⚠ ${esc(miss.label.replace(/\s*·\s*(点此)?(去模型管家补齐|去补齐|打开模型管家查看).*$/, ''))}</span><span>去模型管家补齐 ➔</span></button>` : ''}
           </div>
           <div class="bp-dock-ops">
             <button type="button" class="btn btn-sm ${pickerOpen ? 'btn-blue' : ''}" onclick="pwToggleBegPicker('${t}')">${pickerOpen ? '▾ 收起配置列表' : `▸ 换个配置 (${builtins.length + customs.length})`}</button>
@@ -597,6 +597,8 @@ export function renderBeginnerPresetDocks() {
     const intent = document.getElementById('bIntentCard-' + t);
     if (intent) intent.innerHTML = _pwRenderBegIntentCard(t);
   });
+  const syncNote = document.getElementById('bProSyncNote');
+  if (syncNote && state[store.task]?.activePreset) syncNote.classList.add('hidden');
 }
 
 function _pwRenderBegIntentCard(t) {
@@ -606,7 +608,7 @@ function _pwRenderBegIntentCard(t) {
     const durs = [[5, '5 秒'], [10, '10 秒'], [15, '15 秒']];
     const auds = [['generate', '🔊 原生有声'], ['none', '🔇 静音省显存']];
     return `<div class="card stack" style="gap:11px;">
-      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">3</span>画幅、时长与声音</div><span class="sub">其余技术参数已由上方配置自动托管</span></div>
+      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">4</span>画幅、时长与声音</div><span class="sub">其余技术参数已由上方配置自动托管</span></div>
       <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${st.aspect === v ? 'active' : ''}" onclick="pwBegSetField('video','aspect','${v}')">${l}</button>`).join('')}</div></div>
       <div class="bp-intent-group"><div class="lbl">视频时长</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${Number(st.seconds) === v ? 'active' : ''}" onclick="pwBegSetField('video','seconds',${v})">${l}</button>`).join('')}</div></div>
       <div class="bp-intent-group"><div class="lbl">声音设置</div><div class="bp-intent-row">${auds.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.audioMode || 'generate') === v ? 'active' : ''}" onclick="pwBegSetField('video','audio','${v}')">${l}</button>`).join('')}</div></div>
@@ -616,14 +618,14 @@ function _pwRenderBegIntentCard(t) {
     const aspects = [['auto', '🔄 跟随原视频'], ['9:16', '📱 竖屏 9:16'], ['16:9', '🖥️ 横屏 16:9']];
     const durs = [['preview_5s', '⚡ 先试 5 秒（推荐）'], ['full', '🎞️ 完整原视频']];
     return `<div class="card stack" style="gap:11px;">
-      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">3</span>画幅与换人时长</div><span class="sub">底层引擎参数已由上方配置托管</span></div>
+      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">4</span>画幅与换人时长</div><span class="sub">底层引擎参数已由上方配置托管</span></div>
       <div class="bp-intent-group"><div class="lbl">输出方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.aspect || 'auto') === v ? 'active' : ''}" onclick="pwBegSetField('swap','aspect','${v}')">${l}</button>`).join('')}</div></div>
       <div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>
     </div>`;
   }
   const aspects = [['9:16', '📱 竖屏 9:16'], ['3:4', '🖼️ 写真 3:4'], ['16:9', '🖥️ 横屏 16:9'], ['1:1', '⬜ 方形 1:1']];
   return `<div class="card stack" style="gap:11px;">
-    <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">3</span>构图画幅</div><span class="sub">清晰度与超分已由上方配置自动托管</span></div>
+    <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">4</span>构图画幅</div><span class="sub">清晰度与超分已由上方配置自动托管</span></div>
     <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>
   </div>`;
 }
@@ -1464,8 +1466,10 @@ export async function pwApplyAndGo() {
 
   if (targetTask === 'video') {
     if (['standard', 'multiref', 'fl2va', 'inpaint', 'extend'].includes(s.base.submode)) setVidSubmode(s.base.submode);
-    const matchedBuiltin = activeScene?.recipeId;
-    if (matchedBuiltin && _pwGetRecipes().some(r => r.id === matchedBuiltin)) applyRecipe(matchedBuiltin, { preserveCanvas: false });
+    if (!keepBeginner) {
+      const matchedBuiltin = activeScene?.recipeId;
+      if (matchedBuiltin && _pwGetRecipes().some(r => r.id === matchedBuiltin)) applyRecipe(matchedBuiltin, { preserveCanvas: false });
+    }
     _pwSetDomVal('pvCkpt', s.base.checkpoint || 'auto'); _pwSetDomVal('pvDitQuant', s.base.dit_quant || 'auto');
     syncVidField('aspect', s.base.aspect || '16:9'); syncVidField('mp', s.base.mp || '0.98');
     const secStr = String(s.base.seconds || 5);
@@ -1474,9 +1478,9 @@ export async function pwApplyAndGo() {
     _pwSetDomVal('pvDwd', s.sampling.dwd_adapter || ''); refreshCompatibilitySelects();
     const loras = _pwGetStatus()?.models?.available_loras || [];
     let chosenLora = s.loras.primary || 'none';
-    if (chosenLora === 'auto_lightx2v') chosenLora = loras.find(l => l.filename.toLowerCase().includes('fl2v_turbo_8step'))?.filename || 'auto';
-    else if (chosenLora === 'auto_anyflow2') chosenLora = loras.find(l => l.filename.toLowerCase().includes('anyflow'))?.filename || 'auto';
-    else if (chosenLora === 'auto_pika') chosenLora = loras.find(l => l.filename.toLowerCase().includes('pika'))?.filename || 'auto';
+    if (chosenLora === 'auto_lightx2v') chosenLora = loras.find(l => l.filename.toLowerCase().includes('fl2v_turbo_8step'))?.filename || 'none';
+    else if (chosenLora === 'auto_anyflow2') chosenLora = loras.find(l => l.filename.toLowerCase().includes('anyflow'))?.filename || 'none';
+    else if (chosenLora === 'auto_pika') chosenLora = loras.find(l => l.filename.toLowerCase().includes('pika'))?.filename || 'none';
     syncVidField('lora', chosenLora, { skipAlign: true }); syncVidField('loraStr', Number(s.loras.primary_strength ?? 1.0));
     _pwSetDomVal('pvLora2', s.loras.secondary || ''); _pwSetDomVal('pvLora2Str', Number(s.loras.secondary_strength ?? 0.8));
     state.video.extraLoras = (s.loras.extra || []).filter(x => x && x.file).map(x => ({ ...x })); renderExtraLoras('video');

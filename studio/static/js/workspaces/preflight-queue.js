@@ -473,9 +473,9 @@ function _pqSharedLatentUpscaleFields(st) {
 function _pqResolvePresetLora(rawLora) {
   if (!rawLora || rawLora === 'none' || rawLora === 'auto') return rawLora || 'none';
   const loras = appStatus?.models?.available_loras || [];
-  if (rawLora === 'auto_lightx2v') return loras.find(l => l.filename.toLowerCase().includes('fl2v_turbo_8step'))?.filename || 'auto';
-  if (rawLora === 'auto_anyflow2') return loras.find(l => l.filename.toLowerCase().includes('anyflow'))?.filename || 'auto';
-  if (rawLora === 'auto_pika') return loras.find(l => l.filename.toLowerCase().includes('pika'))?.filename || 'auto';
+  if (rawLora === 'auto_lightx2v') return loras.find(l => l.filename.toLowerCase().includes('fl2v_turbo_8step'))?.filename || 'none';
+  if (rawLora === 'auto_anyflow2') return loras.find(l => l.filename.toLowerCase().includes('anyflow'))?.filename || 'none';
+  if (rawLora === 'auto_pika') return loras.find(l => l.filename.toLowerCase().includes('pika'))?.filename || 'none';
   return rawLora;
 }
 
