@@ -856,8 +856,13 @@ export function resetWorkspacePrefs() {
   clearTimeout(store._wsSaveTimer);
   store._workspacePrefsReady = false;
   try {
-    if (typeof localStorage.removeItem === 'function') localStorage.removeItem(WORKSPACE_PREFS_KEY);
-    else localStorage.setItem(WORKSPACE_PREFS_KEY, '');
+    if (typeof localStorage.removeItem === 'function') {
+      localStorage.removeItem(WORKSPACE_PREFS_KEY);
+      localStorage.removeItem('tela_beginner_last_v1');
+    } else {
+      localStorage.setItem(WORKSPACE_PREFS_KEY, '');
+      localStorage.setItem('tela_beginner_last_v1', '');
+    }
   } catch {}
   state.video.extendFrames = 0;
   state.video.extendAt = '';

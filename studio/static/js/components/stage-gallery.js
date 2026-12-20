@@ -5,6 +5,7 @@
 
 import {
   state,
+  store,
   GAL_PAGE_SIZE,
   SchemaMigrator,
 } from '../core/store-schema.js';
@@ -778,30 +779,26 @@ export async function extractLastFrameToVideo(kindArg = '', relArg = '') {
     });
     invokeAction('closeTaskDrawer');
     const prevVidLora = state.video.lora;
-    if (state.video.submode === 'fl2va') {
-      state.video.firstPath = res.path;
-      state.video.firstUrl = res.url;
-      state.video.firstName = res.name;
-      state.video.firstMeta = null;
-    } else {
-      state.video.singlePath = res.path;
-      state.video.singleUrl = res.url;
-      state.video.singleName = res.name;
-      state.video.singleMeta = null;
-      setVidSubmode('standard');
-      if (prevVidLora && prevVidLora !== 'auto' && prevVidLora !== 'none') {
-        const mapped = _findSameFamilyLoraForRole(prevVidLora, inferVideoTargetRoleJs());
-        if (mapped) syncVidField('lora', mapped, { silent: true });
-      }
-    }
-    setTask('video');
-    renderVidDrops();
     const frameMeta = (res.width && res.height)
       ? { probed: true, width: res.width, height: res.height, suggested_aspect: _classifyRatioJs(res.width, res.height) }
       : null;
+    state.video.firstPath = res.path;
+    state.video.firstUrl = res.url;
+    state.video.firstName = res.name;
+    state.video.firstMeta = frameMeta;
+    state.video.lastPath = ''; state.video.lastUrl = ''; state.video.lastName = ''; state.video.lastMeta = null;
+    state.video.singlePath = ''; state.video.singleUrl = ''; state.video.singleName = ''; state.video.singleMeta = null;
+    setVidSubmode('fl2va');
+    if (prevVidLora && prevVidLora !== 'auto' && prevVidLora !== 'none') {
+      const mapped = _findSameFamilyLoraForRole(prevVidLora, 'fl2va');
+      if (mapped) syncVidField('lora', mapped, { silent: true });
+    }
+    setTask('video');
+    renderVidDrops();
     applySuggestedMediaAspect('video', frameMeta, res.url);
+    if (store.mode === 'beginner') invokeAction('bwOnLastFrameMounted', { ...res, source: 'last_frame' });
     invokeAction('schedulePreview', true);
-    toast('已提取视频尾帧并设为下一段视频首帧');
+    toast('已提取视频尾帧并设为首帧（FL2VA 续拍模式）');
   } catch (err) {
     toast(err.message);
   }
@@ -815,6 +812,7 @@ export function handoffImage(dest) {
     state.swap.roleName = activeStageItem.name;
     renderSwapDrops();
     setTask('swap');
+    if (store.mode === 'beginner') invokeAction('bwOnSwapMediaHandoff');
     toast('已将此图直接设为「视频换人」角色图');
   } else {
     state.video.singlePath = activeStageItem.path;
@@ -827,6 +825,7 @@ export function handoffImage(dest) {
     renderVidDrops();
     setTask('video');
     applySuggestedMediaAspect('video', state.video.singleMeta, activeStageItem.url);
+    if (store.mode === 'beginner') invokeAction('bwOnVideoMediaHandoff', 'standard');
     toast('已将此图直接设为「视频生成」首帧图');
   }
 }

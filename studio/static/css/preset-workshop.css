@@ -3454,3 +3454,21 @@ html[data-theme="dark"] .la-badge.warn { color: #FCD34D; background: rgba(245, 1
   border: 1px solid rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); color: #047857;
 }
 html[data-theme="dark"] .bw-sp-step { color: #6EE7B7; background: rgba(16, 185, 129, 0.20); }
+
+/* Beginner Attached-Media Context Bar above Prompt */
+.bw-ctx-bar {
+  display: flex; align-items: center; gap: 11px; flex-wrap: wrap;
+  padding: 9px 11px; margin-bottom: 10px; border-radius: 11px;
+  border: 1px solid var(--blue-l); background: var(--blue-s);
+}
+.bw-ctx-thumb {
+  width: 56px; height: 42px; border-radius: 7px; object-fit: cover;
+  border: 1px solid var(--line); background: var(--surface); flex-shrink: 0;
+}
+.bw-ctx-info { flex: 1 1 220px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.bw-ctx-title { font-size: 12.5px; font-weight: 800; color: var(--ink); }
+.bw-ctx-sub {
+  font-size: 11.5px; color: var(--ink-2);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+.bw-ctx-ops { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }

@@ -191,6 +191,26 @@ class PresetWorkshopTests(unittest.TestCase):
         self.assertNotIn("lockfaceMounted", pq_src)
         self.assertNotIn("bp.lockface", pq_src)
 
+    def test_beginner_persistence_fl2va_continuation_and_meta_reuse(self):
+        root = Path(__file__).resolve().parents[1]
+        bw_src = (root / "studio" / "static" / "js" / "workspaces" / "beginner-wizard.js").read_text(encoding="utf-8")
+        pq_src = (root / "studio" / "static" / "js" / "workspaces" / "preflight-queue.js").read_text(encoding="utf-8")
+        sg_src = (root / "studio" / "static" / "js" / "components" / "stage-gallery.js").read_text(encoding="utf-8")
+        ss_src = (root / "studio" / "static" / "js" / "core" / "store-schema.js").read_text(encoding="utf-8")
+        self.assertIn("tela_beginner_last_v1", bw_src)
+        self.assertIn("tela_beginner_last_v1", ss_src)
+        self.assertIn("_bwRestoreSavedTask", bw_src)
+        self.assertIn("_bwSaveLast", bw_src)
+        self.assertIn("bwOnLastFrameMounted", bw_src)
+        self.assertIn("bwClearAttachedFrame", bw_src)
+        self.assertIn("bwHandoffLbImage", bw_src)
+        self.assertIn("bVidPromptContext", bw_src)
+        self.assertIn("applyMetaParamsToWorkspace(kind, rawParams)", bw_src)
+        self.assertNotIn("applyMetaParamsToWorkspace(it.kind, it.meta)", bw_src)
+        self.assertIn("_pqInferVideoOverlayRole", pq_src)
+        self.assertIn("setVidSubmode('fl2va')", sg_src)
+        self.assertIn("bwOnLastFrameMounted", sg_src)
+
 
 if __name__ == "__main__":
     unittest.main()

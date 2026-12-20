@@ -14,6 +14,7 @@ import { setImgSubmode, syncImgField, syncUpscaleField } from './image-upscale.j
 import { setSwapEngine, setSwapCharType, setVidSubmode, syncSwapField, syncVidField, onVidDurPreset, resolveSwapExtraRoles, renderVidDrops } from './video-swap.js';
 import { captureDraftPrompt } from '../components/media-prompt.js';
 import { applyMetaParamsToWorkspace, extractLastFrameToVideo, renderGallery, toggleGalleryStar } from '../components/stage-gallery.js';
+import { applySuggestedMediaAspect, _classifyRatioJs } from '../components/media-prompt.js';
 import { applyRecipe, schedulePreview } from './preflight-queue.js';
 import {
   pwGetGpuTier,
@@ -32,6 +33,8 @@ import {
   pwApplyVariantToPreset,
 } from './preset-workshop.js';
 
+const _BW_LAST_KEY = 'tela_beginner_last_v1';
+
 const _bwState = {
   step: { video: 'choose', swap: 'choose', image: 'choose' },
   optMediaOpen: { video: false, swap: false, image: false },
@@ -41,6 +44,32 @@ const _bwState = {
   lbSwapCompare: false,
   escBound: false,
 };
+
+function _bwLoadLastMap() {
+  try {
+    const raw = typeof localStorage !== 'undefined' ? localStorage.getItem(_BW_LAST_KEY) : '';
+    const parsed = raw ? JSON.parse(raw) : {};
+    return (parsed && typeof parsed === 'object') ? parsed : {};
+  } catch { return {}; }
+}
+
+function _bwSaveLast(t) {
+  if (!['video', 'swap', 'image'].includes(t)) return;
+  const st = state[t];
+  const ap = st?.activePreset;
+  if (!ap?.id) return;
+  const map = _bwLoadLastMap();
+  map[t] = {
+    presetId: ap.id,
+    variantId: ap?.slots?.sampling?.preset || '',
+    begPlugins: st.begPlugins ? { latent: !!st.begPlugins.latent, pixel: !!st.begPlugins.pixel } : null,
+    aspect: st.aspect || '',
+    mp: st.mp || '',
+    seconds: t === 'video' ? (Number(st.seconds) || 5) : undefined,
+    durMode: t === 'swap' ? (st.durMode || 'preview_5s') : undefined,
+  };
+  try { if (typeof localStorage !== 'undefined') localStorage.setItem(_BW_LAST_KEY, JSON.stringify(map)); } catch {}
+}
 
 function _bwGetRecipes() {
   return store.recipes || globalThis.recipes || [];
@@ -117,6 +146,11 @@ function _bwHasOptionalMedia(t) {
 function _bwDefaultPickForTask(t) {
   const gpu = pwGetGpuTier();
   const { builtins, customs } = _bwGetBeginnerCardsForTask(t);
+  if (t === 'video') {
+    const prefId = gpu.tier === 'low_8_12g' ? 'scene_lowvram' : 'scene_pika';
+    const pref = builtins.find(c => c.id === prefId);
+    if (pref) return pref;
+  }
   const recBuiltin = builtins.find(c => (c.tiers || []).includes(gpu.tier)) || builtins[0];
   return recBuiltin || customs[0] || null;
 }
@@ -523,6 +557,36 @@ export function renderBeginnerPresetDocks() {
       notice.innerHTML = `<div class="bw-swap-tip is-info" style="margin-bottom:10px;"><span>🎞️ <b>视频无缝续拍：</b>上传上一段 MP4 / MOV 视频，系统会无缝接续原片动作和声音继续往下拍。</span></div>`;
     } else { notice.innerHTML = ''; }
   }
+  const vidPromptCard = document.getElementById('bVidPromptCard');
+  if (vidPromptCard && typeof document !== 'undefined') {
+    let ctxBar = document.getElementById('bVidPromptContext');
+    if (!ctxBar) {
+      ctxBar = document.createElement('div');
+      ctxBar.id = 'bVidPromptContext';
+      const hd = vidPromptCard.querySelector?.('.step-hd');
+      if (hd?.after) hd.after(ctxBar); else vidPromptCard.prepend?.(ctxBar);
+    }
+    const vsub = state.video?.submode || 'standard';
+    const vAp = state.video?.activePreset;
+    if (vsub === 'fl2va' && (state.video.firstPath || state.video.lastPath)) {
+      const thumb = state.video.firstUrl || state.video.lastUrl || '';
+      const srcTag = vAp?._attachedSource === 'last_frame'
+        ? '尾帧续拍 · 首帧已锁定（FL2VA 模式）'
+        : (vAp?._attachedSource === 'image_handoff' ? '图生视频 · 首帧已锁定（FL2VA 模式）' : '首尾帧锚点已就绪（FL2VA 模式）');
+      const nameTxt = [state.video.firstName ? `首帧：${state.video.firstName}` : '', state.video.lastName ? `尾帧：${state.video.lastName}` : ''].filter(Boolean).join(' · ');
+      ctxBar.innerHTML = `<div class="bw-ctx-bar">${thumb ? `<img class="bw-ctx-thumb" src="${esc(thumb)}" alt="" />` : ''}<div class="bw-ctx-info"><div class="bw-ctx-title">🖼️ ${esc(srcTag)}</div><div class="bw-ctx-sub">${esc(nameTxt || '下一段视频将从该画面无缝接续，点「AI 帮我写」可自动看图续写')}</div></div><div class="bw-ctx-ops"><button type="button" class="btn btn-sm" onclick="pwWizGo('video','media')">补尾帧 / 更换</button><button type="button" class="btn btn-sm" onclick="bwClearAttachedFrame()">清除首帧</button></div></div>`;
+    } else if (vsub === 'extend' && state.video.extendPath) {
+      const thumb = state.video.extendThumbUrl || '';
+      ctxBar.innerHTML = `<div class="bw-ctx-bar">${thumb ? `<img class="bw-ctx-thumb" src="${esc(thumb)}" alt="" />` : ''}<div class="bw-ctx-info"><div class="bw-ctx-title">🎞️ 视频无缝续拍 · 已载入前续视频</div><div class="bw-ctx-sub">${esc(state.video.extendName || '写下接下来要发生的剧情与声音即可')}</div></div><div class="bw-ctx-ops"><button type="button" class="btn btn-sm" onclick="pwWizGo('video','media')">更换视频</button><button type="button" class="btn btn-sm" onclick="bwClearAttachedFrame()">清除</button></div></div>`;
+    } else if (vsub === 'multiref' && (state.video.multiItems || []).length > 0) {
+      ctxBar.innerHTML = `<div class="bw-ctx-bar"><div class="bw-ctx-info"><div class="bw-ctx-title">👤 多图人物锁脸 · 已挂载 ${(state.video.multiItems || []).length} 项参考素材（Ref2VA）</div><div class="bw-ctx-sub">可在提示词中用 &lt;Picture 1&gt; 指代对应角色图</div></div><div class="bw-ctx-ops"><button type="button" class="btn btn-sm" onclick="pwWizGo('video','media')">增删参考图</button></div></div>`;
+    } else if (vsub === 'standard' && state.video.singlePath) {
+      const thumb = state.video.singleUrl || '';
+      ctxBar.innerHTML = `<div class="bw-ctx-bar">${thumb ? `<img class="bw-ctx-thumb" src="${esc(thumb)}" alt="" />` : ''}<div class="bw-ctx-info"><div class="bw-ctx-title">🖼️ 已附带可选参考图</div><div class="bw-ctx-sub">${esc(state.video.singleName || '将参考此图风格与主体生成视频')}</div></div><div class="bw-ctx-ops"><button type="button" class="btn btn-sm" onclick="pwWizToggleOptMedia('video')">展开更换</button><button type="button" class="btn btn-sm" onclick="bwClearAttachedFrame()">清除</button></div></div>`;
+    } else {
+      ctxBar.innerHTML = '';
+    }
+  }
   const bv = document.getElementById('beginnerView');
   const curT = store.task || 'video';
   if (bv && bv.dataset) {
@@ -609,6 +673,7 @@ export function pwBegSetField(t, field, val) {
     if (field === 'aspect') syncImgField('aspect', val);
     else if (field === 'mp') syncImgField('mp', val);
   }
+  _bwSaveLast(t);
   renderBeginnerPresetDocks();
   bwRenderSwapGuideBanners();
   schedulePreview(true);
@@ -639,6 +704,7 @@ export function bwToggleBegPlugin(t, pluginKey) {
     syncChainedUpscale(t, 'upscaler', nextOn ? base.pixelModel : 'off');
     toast(nextOn ? `已开启像素超分（${base.pixelLabel}）` : '已关闭像素超分（挂了也可跳过）');
   }
+  _bwSaveLast(t);
   renderBeginnerPresetDocks();
   schedulePreview(true);
 }
@@ -650,6 +716,7 @@ export function bwPickBegVariant(t, variantId) {
   const hit = pi.allowVariants.find(v => v.id === variantId);
   if (!hit) return;
   state[t].activePreset = pwApplyVariantToPreset(ap, variantId);
+  _bwSaveLast(t);
   renderBeginnerPresetDocks();
   schedulePreview(true);
   toast(`已切换档位：${hit.pill}`);
@@ -701,9 +768,10 @@ export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
     syncChainedUpscale('image', 'upscaler', pi.pixelActive ? pi.pixelModel : 'off');
   }
   pwSyncHardwareSettings(compiled.slots);
+  if (!opts.skipSave) _bwSaveLast(t);
   renderBeginnerPresetDocks();
-  schedulePreview(true);
-  toast(`已选好方案：${target.name || target.title}`);
+  if (!opts.silent) schedulePreview(true);
+  if (!opts.silent) toast(`已选好方案：${target.name || target.title}`);
 }
 
 export function bwOnWorkshopApplied(targetTask) {
@@ -722,6 +790,81 @@ export function bwOnWorkshopApplied(targetTask) {
   }
   _bwState.optMediaOpen[tk] = false;
   _bwState.step[tk] = _bwPresetNeedsMedia(ap, tk) ? 'media' : 'prompt';
+  _bwSaveLast(tk);
+}
+
+export function bwOnLastFrameMounted(res = {}) {
+  const keepAspect = state.video.aspect;
+  if (!state.video.activePreset) {
+    const lastVid = _bwLoadLastMap().video;
+    const pickId = lastVid?.presetId || _bwDefaultPickForTask('video')?.id;
+    if (pickId) pwApplyPresetToBeginner('video', pickId, { silent: true, skipSave: true });
+    if (keepAspect) syncVidField('aspect', keepAspect);
+  }
+  const ap = state.video.activePreset;
+  if (ap) {
+    const origSub = ap._origSubmode || _bwPresetSubmode(ap, 'video');
+    state.video.activePreset = {
+      ...ap,
+      _origSubmode: origSub,
+      _attachedSource: res?.source || 'last_frame',
+      slots: { ...(ap.slots || {}), base: { ...(ap.slots?.base || {}), submode: 'fl2va', prefer_role: 'fl2va' } },
+      params: { ...(ap.params || {}), video_submode: 'fl2va', prefer_role: 'fl2va' },
+    };
+  }
+  setVidSubmode('fl2va');
+  _bwState.optMediaOpen.video = false;
+  _bwState.step.video = 'prompt';
+  renderBeginnerPresetDocks();
+}
+
+export function bwOnVideoMediaHandoff(submode = 'standard') {
+  const keepAspect = state.video.aspect;
+  if (!state.video.activePreset) {
+    const lastVid = _bwLoadLastMap().video;
+    const pickId = lastVid?.presetId || _bwDefaultPickForTask('video')?.id;
+    if (pickId) pwApplyPresetToBeginner('video', pickId, { silent: true, skipSave: true });
+    if (keepAspect) syncVidField('aspect', keepAspect);
+  }
+  _bwState.optMediaOpen.video = submode === 'standard';
+  _bwState.step.video = 'prompt';
+  renderBeginnerPresetDocks();
+}
+
+export function bwOnSwapMediaHandoff() {
+  if (!state.swap.activePreset) {
+    const lastSwap = _bwLoadLastMap().swap;
+    const pickId = lastSwap?.presetId || _bwDefaultPickForTask('swap')?.id;
+    if (pickId) pwApplyPresetToBeginner('swap', pickId, { silent: true, skipSave: true });
+  }
+  _bwState.step.swap = 'media';
+  renderBeginnerPresetDocks();
+  bwRenderSwapGuideBanners();
+}
+
+export function bwClearAttachedFrame() {
+  state.video.firstPath = ''; state.video.firstUrl = ''; state.video.firstName = ''; state.video.firstMeta = null;
+  state.video.lastPath = ''; state.video.lastUrl = ''; state.video.lastName = ''; state.video.lastMeta = null;
+  state.video.singlePath = ''; state.video.singleUrl = ''; state.video.singleName = ''; state.video.singleMeta = null;
+  if (state.video.submode === 'extend') {
+    state.video.extendPath = ''; state.video.extendUrl = ''; state.video.extendThumbUrl = ''; state.video.extendName = ''; state.video.extendMeta = null;
+  }
+  const ap = state.video.activePreset;
+  if (ap?._origSubmode) {
+    const orig = ap._origSubmode;
+    const clean = { ...ap };
+    delete clean._origSubmode;
+    delete clean._attachedSource;
+    clean.slots = { ...(ap.slots || {}), base: { ...(ap.slots?.base || {}), submode: orig, prefer_role: orig === 'multiref' ? 'ref2va' : (orig === 'fl2va' ? 'fl2va' : 'auto_submode') } };
+    clean.params = { ...(ap.params || {}), video_submode: orig, prefer_role: orig === 'multiref' ? 'ref2va' : (orig === 'fl2va' ? 'fl2va' : 'auto_submode') };
+    state.video.activePreset = clean;
+    setVidSubmode(orig);
+  }
+  _bwState.optMediaOpen.video = false;
+  renderVidDrops();
+  renderBeginnerPresetDocks();
+  schedulePreview(true);
+  toast('已清除附带素材');
 }
 
 export function pwOnBegDockDragOver(ev) { ev.preventDefault(); ev.currentTarget?.classList?.add('is-dragover'); }
@@ -811,6 +954,7 @@ function _bwRenderLightboxBody() {
       ${it.meta?.params ? `<button type="button" class="btn btn-sm" onclick="bwReuseLbMeta()">复用参数</button>` : ''}
       ${(it.kind === 'video' || it.kind === 'swap') ? `<button type="button" class="btn btn-sm" onclick="bwExtractLbLastFrame()">尾帧 → 续拍</button>` : ''}
       ${(it.kind === 'video' || it.kind === 'swap') && it.path ? `<button type="button" class="btn btn-sm" onclick="bwExtendLbVideo()">整段 → 无缝续拍</button>` : ''}
+      ${it.kind === 'image' && it.path ? `<button type="button" class="btn btn-sm" onclick="bwHandoffLbImage('video')">以此图生视频</button><button type="button" class="btn btn-sm" onclick="bwHandoffLbImage('swap')">去视频换人</button>` : ''}
       <button type="button" class="btn btn-sm" onclick="bwHandoffLbUpscale()">2× 超分</button>
     </div>
     <a class="btn btn-sm btn-blue" href="${esc(it.url)}" download>下载保存</a>`;
@@ -872,9 +1016,66 @@ export async function bwToggleLbStar() {
 export function bwReuseLbMeta() {
   const it = _bwState.lbItem;
   if (!it?.meta?.params) return;
+  const kind = it.kind;
+  const rawParams = it.meta.params;
   bwCloseResultLightbox();
-  applyMetaParamsToWorkspace(it.kind, it.meta);
-  toast('已复用该作品的生成参数');
+  if (['video', 'swap', 'image'].includes(kind)) {
+    setTask(kind);
+    if (!state[kind]?.activePreset) {
+      const pick = _bwDefaultPickForTask(kind);
+      if (pick) pwApplyPresetToBeginner(kind, pick.id, { silent: true, skipSave: true });
+    }
+  }
+  applyMetaParamsToWorkspace(kind, rawParams);
+  if (['video', 'swap', 'image'].includes(kind)) {
+    const pSub = kind === 'video' ? String(rawParams.video_submode || state.video.submode || 'standard') : '';
+    if (kind === 'video' && pSub && state.video.activePreset) {
+      const ap = state.video.activePreset;
+      state.video.activePreset = {
+        ...ap,
+        slots: { ...(ap.slots || {}), base: { ...(ap.slots?.base || {}), submode: pSub, prefer_role: pSub === 'multiref' ? 'ref2va' : (pSub === 'fl2va' ? 'fl2va' : (ap.slots?.base?.prefer_role || 'auto_submode')) } },
+        params: { ...(ap.params || {}), video_submode: pSub },
+      };
+    }
+    _bwState.step[kind] = 'prompt';
+    renderBeginnerPresetDocks();
+    bwRenderSwapGuideBanners();
+  }
+  schedulePreview(true);
+  toast('已复用该作品的提示词与生成参数');
+}
+
+export function bwHandoffLbImage(dest) {
+  const it = _bwState.lbItem;
+  if (!it || it.kind !== 'image' || !it.path) return;
+  bwCloseResultLightbox();
+  if (dest === 'swap') {
+    state.swap.rolePath = it.path;
+    state.swap.roleUrl = it.url || '';
+    state.swap.roleName = it.name || it.rel || '';
+    invokeAction('renderSwapDrops');
+    setTask('swap');
+    bwOnSwapMediaHandoff();
+    schedulePreview(true);
+    toast('已设为换人角色照，请上传原动作视频');
+    return;
+  }
+  const frameMeta = (it.width && it.height)
+    ? { probed: true, width: it.width, height: it.height, suggested_aspect: it.aspect || _classifyRatioJs(it.width, it.height) }
+    : null;
+  state.video.firstPath = it.path;
+  state.video.firstUrl = it.url || '';
+  state.video.firstName = it.name || it.rel || '';
+  state.video.firstMeta = frameMeta;
+  state.video.lastPath = ''; state.video.lastUrl = ''; state.video.lastName = ''; state.video.lastMeta = null;
+  state.video.singlePath = ''; state.video.singleUrl = ''; state.video.singleName = ''; state.video.singleMeta = null;
+  setVidSubmode('fl2va');
+  setTask('video');
+  renderVidDrops();
+  applySuggestedMediaAspect('video', frameMeta, it.url);
+  bwOnLastFrameMounted({ path: it.path, url: it.url, name: it.name, width: it.width, height: it.height, source: 'image_handoff' });
+  schedulePreview(true);
+  toast('已将此图锁定为视频首帧（FL2VA 模式）');
 }
 
 export async function bwExtractLbLastFrame() {
@@ -889,7 +1090,7 @@ export function bwExtendLbVideo() {
   if (!it?.path) return toast('未找到该视频文件路径');
   bwCloseResultLightbox();
   setTask('video');
-  pwApplyPresetToBeginner('video', 'scene_extend', { targetStep: 'prompt' });
+  pwApplyPresetToBeginner('video', 'scene_extend', { targetStep: 'prompt', skipSave: true });
   state.video.extendPath = it.path;
   state.video.extendUrl = it.url || '';
   state.video.extendThumbUrl = it.thumb_url || '';
@@ -1026,6 +1227,44 @@ export function bwPickUpscalePreset(key) {
   _bwRenderSimpleUpscaleCards();
 }
 
+function _bwRestoreSavedTask(t, saved) {
+  if (!saved?.presetId || !['video', 'swap', 'image'].includes(t)) return false;
+  const { builtins, customs } = _bwGetBeginnerCardsForTask(t);
+  if (!customs.some(r => r.id === saved.presetId) && !builtins.some(c => c.id === saved.presetId)) return false;
+  pwApplyPresetToBeginner(t, saved.presetId, { silent: true, skipSave: true });
+  const ap = state[t]?.activePreset;
+  if (!ap) return false;
+  const pi = pwPluginInfo(ap.slots);
+  if (saved.variantId && saved.variantId !== ap.slots?.sampling?.preset && pi.allowVariants.some(v => v.id === saved.variantId)) {
+    state[t].activePreset = pwApplyVariantToPreset(ap, saved.variantId);
+  }
+  const curPi = pwPluginInfo(state[t].activePreset?.slots);
+  if (saved.begPlugins && state[t].begPlugins) {
+    if (curPi.latentMounted && typeof saved.begPlugins.latent === 'boolean') {
+      state[t].begPlugins.latent = saved.begPlugins.latent;
+      syncLatentUpscale(t, 'latentUpscaler', saved.begPlugins.latent ? curPi.latentModel : 'off');
+    }
+    if (curPi.pixelMounted && typeof saved.begPlugins.pixel === 'boolean') {
+      state[t].begPlugins.pixel = saved.begPlugins.pixel;
+      syncChainedUpscale(t, 'upscaler', saved.begPlugins.pixel ? curPi.pixelModel : 'off');
+    }
+  }
+  if (t === 'video') {
+    if (saved.aspect) syncVidField('aspect', saved.aspect);
+    if (saved.mp) syncVidField('mp', String(saved.mp));
+    if (saved.seconds) onVidDurPreset('b', String(saved.seconds));
+  } else if (t === 'swap') {
+    if (saved.aspect) syncSwapField('aspect', saved.aspect);
+    if (saved.mp) syncSwapField('mp', String(saved.mp));
+    if (saved.durMode) syncSwapField('dur', saved.durMode);
+  } else if (t === 'image') {
+    if (saved.aspect) syncImgField('aspect', saved.aspect);
+    if (saved.mp) syncImgField('mp', String(saved.mp).toLowerCase());
+  }
+  _bwState.step[t] = _bwPresetNeedsMedia(state[t].activePreset, t) ? 'media' : 'prompt';
+  return true;
+}
+
 export function initBeginnerWizard() {
   _bwEnsureLightboxHost();
   if (!_bwState.escBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -1034,27 +1273,18 @@ export function initBeginnerWizard() {
       if (e.key === 'Escape' && _bwState.lbItem) bwCloseResultLightbox();
     });
   }
+  const lastMap = _bwLoadLastMap();
   const defId = pwGetDefaultRecipeId();
-  if (defId) {
-    const rec = _bwGetRecipes().find(r => r.id === defId);
-    if (rec) {
-      pwHydrateRecipeToWorkshop(rec);
-      const t = rec.target_task || 'video';
-      if (state[t]) {
-        const pi = pwPluginInfo(rec.slots);
-        state[t].activePreset = rec;
-        state[t].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive };
-        const mp = rec?.slots?.base?.mp;
-        if (mp) {
-          if (t === 'video') syncVidField('mp', String(mp));
-          else if (t === 'swap') syncSwapField('mp', String(mp));
-          else if (t === 'image') syncImgField('mp', String(mp).toLowerCase());
-        }
-        _bwState.step[t] = _bwPresetNeedsMedia(rec, t) ? 'media' : 'prompt';
-      }
-      applyRecipe(rec.id, { preserveCanvas: true });
+  const defRec = defId ? _bwGetRecipes().find(r => r.id === defId) : null;
+  const curT = ['video', 'swap', 'image'].includes(store.task) ? store.task : 'video';
+  const order = [...['video', 'swap', 'image'].filter(x => x !== curT), curT];
+  order.forEach(t => {
+    if (_bwRestoreSavedTask(t, lastMap[t])) return;
+    if (defRec && (defRec.target_task || 'video') === t) {
+      pwApplyPresetToBeginner(t, defRec.id, { silent: true, skipSave: true });
+      applyRecipe(defRec.id, { preserveCanvas: true });
     }
-  }
+  });
   renderBeginnerPresetDocks();
   bwRenderSwapGuideBanners();
 }
@@ -1074,6 +1304,10 @@ registerActions({
   bwToggleBegPlugin,
   bwPickBegVariant,
   bwOnWorkshopApplied,
+  bwOnLastFrameMounted,
+  bwOnVideoMediaHandoff,
+  bwOnSwapMediaHandoff,
+  bwClearAttachedFrame,
   bwSetCatFilter,
   bwOnPresetDeleted,
   bwEnableViggleBlendMode,
@@ -1092,6 +1326,7 @@ registerActions({
   bwCopyLbPrompt,
   bwToggleLbStar,
   bwReuseLbMeta,
+  bwHandoffLbImage,
   bwExtractLbLastFrame,
   bwExtendLbVideo,
   bwHandoffLbUpscale,

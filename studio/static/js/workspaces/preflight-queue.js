@@ -471,16 +471,31 @@ function _pqSharedLatentUpscaleFields(st) {
   };
 }
 
+function _pqInferVideoOverlayRole(out) {
+  const sub = String(out?.video_submode || 'standard');
+  if (sub === 'inpaint' || sub === 'multiref') return 'ref2va';
+  if (sub === 'fl2va') return 'fl2va';
+  const hasRefmod = Array.isArray(out?.refmods) && out.refmods.length > 0;
+  if (sub === 'extend' || sub === 'dub') return hasRefmod ? 'ref2va' : 'fl2va';
+  return (String(out?.ref_image || '').trim() || hasRefmod) ? 'ref2va' : 'fl2va';
+}
+
 function _pqResolvePresetLora(rawLora, preferRole = '') {
   if (!rawLora || rawLora === 'none' || rawLora === 'auto') return rawLora || 'none';
   const loras = appStatus?.models?.available_loras || [];
   const fn = l => String(l.filename || '').toLowerCase();
-  const pick = pred => (preferRole ? loras.find(l => l.role === preferRole && pred(fn(l))) : null) || loras.find(l => pred(fn(l)));
-  if (rawLora === 'auto_lightx2v') return (preferRole === 'ref2va' ? pick(f => f.includes('ref2v_turbo_8step')) : null)?.filename || pick(f => f.includes('fl2v_turbo_8step') || (f.includes('turbo_8step') && f.includes('lightx2v')))?.filename || 'none';
-  if (rawLora === 'auto_lightx2v_4step') return pick(f => f.includes('4step') && (f.includes('lightx2v') || f.includes('turbo')))?.filename || pick(f => f.includes('fl2v_turbo_8step'))?.filename || 'none';
-  if (rawLora === 'auto_anyflow2') return pick(f => f.includes('anyflow'))?.filename || 'none';
-  if (rawLora === 'auto_pika_8step') return pick(f => f.includes('pika') && f.includes('8step'))?.filename || pick(f => f.includes('pika'))?.filename || 'none';
-  if (rawLora === 'auto_pika') return pick(f => f.includes('pika') && !f.includes('8step'))?.filename || pick(f => f.includes('pika'))?.filename || 'none';
+  const roleOk = l => !preferRole || !l.role || l.role === 'general' || l.role === preferRole;
+  const pick = pred => (preferRole ? loras.find(l => l.role === preferRole && pred(fn(l))) : null) || loras.find(l => roleOk(l) && pred(fn(l)));
+  const fb = () => (preferRole ? loras.find(l => l.role === preferRole && /lightx2v|turbo|pika|anyflow/i.test(fn(l)))?.filename : '') || 'none';
+  if (rawLora === 'auto_lightx2v') return (preferRole === 'ref2va' ? pick(f => f.includes('ref2v_turbo_8step')) : null)?.filename || pick(f => f.includes('fl2v_turbo_8step') || (f.includes('turbo_8step') && f.includes('lightx2v')))?.filename || fb();
+  if (rawLora === 'auto_lightx2v_4step') return pick(f => f.includes('4step') && (f.includes('lightx2v') || f.includes('turbo')))?.filename || pick(f => f.includes('fl2v_turbo_8step'))?.filename || fb();
+  if (rawLora === 'auto_anyflow2') return pick(f => f.includes('anyflow'))?.filename || fb();
+  if (rawLora === 'auto_pika_8step') return pick(f => f.includes('pika') && f.includes('8step'))?.filename || pick(f => f.includes('pika'))?.filename || fb();
+  if (rawLora === 'auto_pika') return pick(f => f.includes('pika') && !f.includes('8step'))?.filename || pick(f => f.includes('pika'))?.filename || fb();
+  if (preferRole) {
+    const cur = loras.find(l => l.filename === rawLora);
+    if (cur && cur.role && cur.role !== 'general' && cur.role !== preferRole) return fb();
+  }
   return rawLora;
 }
 
@@ -539,12 +554,13 @@ function _pqOverlayBeginnerPreset(kind, body) {
     if (latMounted) out.latent_upscaler = bp.latent ? sl.upscale.latent : 'off';
     if (pixMounted) out.upscaler = bp.pixel ? sl.upscale.pixel : 'off';
   }
-  if (kind === 'video' && out.video_submode === 'multiref') {
+  const wantRole = kind === 'video' ? _pqInferVideoOverlayRole(out) : (p.prefer_role || '');
+  if (kind === 'video') {
     const ckLow = String(out.checkpoint || '').toLowerCase();
-    if (ckLow.includes('fl2va') && !ckLow.includes('ref2va')) out.checkpoint = 'auto';
+    if ((wantRole === 'ref2va' && ckLow.includes('fl2va') && !ckLow.includes('ref2va'))
+      || (wantRole === 'fl2va' && ckLow.includes('ref2va') && !ckLow.includes('fl2va'))) out.checkpoint = 'auto';
   }
-  const preferRole = (kind === 'video' && out.video_submode === 'multiref') ? 'ref2va' : (p.prefer_role || '');
-  if (p.lora != null) out.lora = _pqResolvePresetLora(p.lora, preferRole);
+  if (p.lora != null) out.lora = _pqResolvePresetLora(p.lora, wantRole);
   return out;
 }
 
@@ -1157,6 +1173,17 @@ export async function applyFixPatch(patch) {
     _pqPatchChainedUpscaler('image', patch, true);
     _pqPatchV0521Fields('pi', patch);
     if (patch.extra_args != null) _pqSetVal('piExtra', patch.extra_args);
+  }
+  if (mode === 'beginner' && state[task]?.activePreset?.params) {
+    const ap = state[task].activePreset;
+    ['checkpoint', 'lora', 'lora2', 'mp', 'megapixels', 'latent_upscaler', 'upscaler', 'steps', 'sampler', 'knots', 'shift', 'cfg', 'spark_mode', 'step_cache'].forEach(k => {
+      if (patch[k] != null) ap.params[k] = patch[k];
+    });
+    if (state[task].begPlugins) {
+      if (patch.latent_upscaler != null) state[task].begPlugins.latent = patch.latent_upscaler !== 'off';
+      if (patch.upscaler != null) state[task].begPlugins.pixel = patch.upscaler !== 'off';
+    }
+    invokeAction('renderBeginnerPresetDocks');
   }
   if (!(task === 'video' && aiVidPromptFailed)) toast('已一键修复参数冲突');
   aiVidPromptFailed = false;
