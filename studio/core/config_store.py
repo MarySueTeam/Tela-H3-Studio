@@ -434,6 +434,9 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "video_codec": "libx264",  # libx264 | auto | h264_nvenc
     "video_preset": "",  # "" | p1..p7 | ultrafast..placebo
     "comfyui_fallback": True,  # Read-only $COMFYUI_MODELS fallback discovery
+    "llm_provider": "api",  # api | local_agent
+    "llm_local_agent": "auto",  # auto | claude | codex | gemini | opencode | openclaw | ollama | lmstudio
+    "llm_local_agent_model": "",
     "llm_api_base": "",
     "llm_api_key": "",
     "llm_model": "deepseek-chat",
@@ -490,6 +493,9 @@ def load_config() -> dict[str, Any]:
     cfg["video_codec"] = app_attr("_normalize_video_codec", _normalize_video_codec)(cfg.get("video_codec"))
     cfg["video_preset"] = app_attr("_normalize_video_preset", _normalize_video_preset)(cfg.get("video_preset"))
     cfg["comfyui_fallback"] = bool(cfg.get("comfyui_fallback", True))
+    cfg["llm_provider"] = "local_agent" if str(cfg.get("llm_provider") or "").strip().lower() == "local_agent" else "api"
+    cfg["llm_local_agent"] = str(cfg.get("llm_local_agent") or "auto").strip().lower() or "auto"
+    cfg["llm_local_agent_model"] = str(cfg.get("llm_local_agent_model") or "").strip()
     cfg["extra_models_dirs"] = app_attr("_normalize_extra_models_dirs", _normalize_extra_models_dirs)(
         cfg.get("extra_models_dirs"), str(cfg.get("models_dir") or "")
     )

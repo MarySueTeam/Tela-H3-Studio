@@ -51,6 +51,13 @@ from studio.schemas import (
     PolishPromptReq,
     SwapWatchReq,
 )
+from studio.services.local_ai_agent import (
+    discover_local_ai_agents,
+    local_agent_configured,
+    normalize_llm_provider,
+    resolve_local_ai_agent,
+    run_local_agent_chat,
+)
 
 
 # ==============================================================================
@@ -462,9 +469,61 @@ def _llm_is_local(base_url: str) -> bool:
 
 
 def _llm_configured(cfg: dict[str, Any]) -> bool:
+    if normalize_llm_provider(cfg.get("llm_provider")) == "local_agent":
+        return app_attr("local_agent_configured", local_agent_configured)(cfg)
     base = (cfg.get("llm_api_base") or "").strip()
     key = (cfg.get("llm_api_key") or "").strip()
     return bool(base) and (bool(key) or _llm_is_local(base))
+
+
+def _invoke_llm_chat(
+    cfg: dict[str, Any],
+    *,
+    messages: list[dict[str, Any]],
+    model_name: str,
+    temperature: float,
+    max_tokens: int | None,
+    timeout: int,
+    use_vision_error: bool = False,
+    timeout_detail: str = "AI 请求超时，请重试。",
+    conn_error_prefix: str = "调用大模型接口失败：",
+) -> tuple[str, str]:
+    """Routes chat completion to either a connected local AI agent or the OpenAI-compatible API."""
+    if normalize_llm_provider(cfg.get("llm_provider")) == "local_agent":
+        local_fn = app_attr("run_local_agent_chat", run_local_agent_chat)
+        return local_fn(
+            cfg,
+            messages=messages,
+            temperature=temperature,
+            max_tokens=max_tokens if max_tokens is not None else 2000,
+            timeout=timeout,
+        )
+    url = _llm_chat_url(cfg["llm_api_base"])
+    headers = _llm_headers(cfg.get("llm_api_key", ""))
+    payload: dict[str, Any] = {
+        "model": model_name,
+        "messages": messages,
+        "temperature": temperature,
+    }
+    if max_tokens is not None:
+        payload["max_tokens"] = max_tokens
+    post_fn = app_attr("_post_chat_completion", _post_chat_completion)
+    req_mod = app_attr("requests", requests)
+    timeout_exc = getattr(getattr(req_mod, "exceptions", None), "Timeout", requests.exceptions.Timeout)
+    try:
+        resp = post_fn(url, headers=headers, payload=payload, timeout=timeout)
+    except timeout_exc as exc:
+        raise HTTPException(status_code=504, detail=timeout_detail) from exc
+    except Exception as exc:
+        raise HTTPException(status_code=502, detail=f"{conn_error_prefix}{exc}") from exc
+    if not resp.ok:
+        if use_vision_error:
+            raise _vision_error(resp, model_name)
+        raise HTTPException(
+            status_code=502,
+            detail=f"大模型接口返回错误 ({resp.status_code}): {resp.text[:160]}",
+        )
+    return _extract_llm_content(resp.json()), model_name
 
 
 def _llm_chat_url(base_url: str) -> str:
@@ -1077,41 +1136,24 @@ def _execute_h3_skill_chat(
             detail=f"MiniMax-H3 官方写词规范缺失或不可读取：{exc}",
         ) from exc
 
-    url = _llm_chat_url(cfg["llm_api_base"])
-    headers = _llm_headers(cfg.get("llm_api_key", ""))
     base_messages = [
         {"role": "system", "content": sys_prompt},
         {"role": "user", "content": user_content},
     ]
-    post_fn = app_attr("_post_chat_completion", _post_chat_completion)
-    req_mod = app_attr("requests", requests)
-    timeout_exc = getattr(getattr(req_mod, "exceptions", None), "Timeout", requests.exceptions.Timeout)
+    invoke_fn = app_attr("_invoke_llm_chat", _invoke_llm_chat)
 
     def _call(messages: list[dict[str, Any]]) -> str:
-        try:
-            resp = post_fn(
-                url,
-                headers=headers,
-                payload={
-                    "model": model_name,
-                    "messages": messages,
-                    "temperature": H3_TEMPERATURE,
-                    "max_tokens": H3_MAX_TOKENS,
-                },
-                timeout=timeout,
-            )
-        except timeout_exc as exc:
-            raise HTTPException(status_code=504, detail=f"AI 写词超时（{timeout}秒），请重试。") from exc
-        except Exception as exc:
-            raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
-        if not resp.ok:
-            if use_vision_error:
-                raise _vision_error(resp, model_name)
-            raise HTTPException(
-                status_code=502,
-                detail=f"大模型接口返回错误 ({resp.status_code}): {resp.text[:160]}",
-            )
-        return _extract_llm_content(resp.json())
+        text, _ = invoke_fn(
+            cfg,
+            messages=messages,
+            model_name=model_name,
+            temperature=H3_TEMPERATURE,
+            max_tokens=H3_MAX_TOKENS,
+            timeout=timeout,
+            use_vision_error=use_vision_error,
+            timeout_detail=f"AI 写词超时（{timeout}秒），请重试。",
+        )
+        return text
 
     raw_out = _call(base_messages)
     validation = validate_h3_prompt_output(
@@ -1260,16 +1302,15 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail="请先上传目标人物参考图。")
     if not req.guide_video.strip():
         raise HTTPException(status_code=400, detail="请先上传原动作视频，看片写词需要视频画面。")
-    model_name = (cfg.get("llm_model") or "").strip()
-    if not model_name:
+    is_local_agent = normalize_llm_provider(cfg.get("llm_provider")) == "local_agent"
+    model_name = (cfg.get("llm_local_agent_model") if is_local_agent else cfg.get("llm_model") or "") or ""
+    model_name = model_name.strip()
+    if not is_local_agent and not model_name:
         raise HTTPException(status_code=400, detail="请先在『设置』填写支持看图的模型名称。")
 
     ensure_fn = app_attr("_ensure_upload_path", _ensure_upload_path)
     img_uri_fn = app_attr("_image_to_data_uri", _image_to_data_uri)
     vid_uri_fn = app_attr("_video_frames_to_data_uri", _video_frames_to_data_uri)
-    post_fn = app_attr("_post_chat_completion", _post_chat_completion)
-    req_mod = app_attr("requests", requests)
-    timeout_exc = getattr(getattr(req_mod, "exceptions", None), "Timeout", requests.exceptions.Timeout)
 
     role_path = ensure_fn(req.role_image)
     vid_path = ensure_fn(req.guide_video)
@@ -1376,26 +1417,17 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
             + "describing <Picture 1>'s visible outfit/hair and <Video 1>'s motion/setting without describing the source actor's clothes."
         )
 
-    try:
-        resp = post_fn(
-            _llm_chat_url(cfg["llm_api_base"]),
-            headers=_llm_headers(cfg.get("llm_api_key", "")),
-            payload={
-                "model": model_name,
-                "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": content}],
-                "temperature": 0.25,
-                "max_tokens": 3000,
-            },
-            timeout=90,
-        )
-    except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail="看片写词超时（90秒），请重试。") from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
-    if not resp.ok:
-        raise _vision_error(resp, model_name)
-
-    raw_out = _clean_model_output(_extract_llm_content(resp.json()))
+    raw_text, used_model = app_attr("_invoke_llm_chat", _invoke_llm_chat)(
+        cfg,
+        messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": content}],
+        model_name=model_name,
+        temperature=0.25,
+        max_tokens=3000,
+        timeout=90,
+        use_vision_error=True,
+        timeout_detail="看片写词超时（90秒），请重试。",
+    )
+    raw_out = _clean_model_output(raw_text)
     if not raw_out:
         raise HTTPException(status_code=502, detail="视觉模型返回了空内容，请重试。")
 
@@ -1436,12 +1468,38 @@ def run_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
         "prompt": final_prompt,
         "meta": meta_out,
         "lint_warnings": lint_warnings,
-        "model": model_name,
+        "model": used_model,
     }
+
+
+def run_llm_local_agents(force: bool = False) -> dict[str, Any]:
+    return app_attr("discover_local_ai_agents", discover_local_ai_agents)(force=force)
 
 
 def run_llm_test(req: LlmTestReq) -> dict[str, Any]:
     cfg = app_attr("load_config", load_config)()
+    provider = normalize_llm_provider(req.llm_provider or cfg.get("llm_provider"))
+    if provider == "local_agent":
+        test_cfg = {
+            **cfg,
+            "llm_provider": "local_agent",
+            "llm_local_agent": (req.llm_local_agent or cfg.get("llm_local_agent") or "auto").strip(),
+            "llm_local_agent_model": (
+                req.llm_local_agent_model
+                if req.llm_local_agent_model != ""
+                else (cfg.get("llm_local_agent_model") or "")
+            ).strip(),
+        }
+        t0 = time.monotonic()
+        reply, used_model = app_attr("run_local_agent_chat", run_local_agent_chat)(
+            test_cfg,
+            messages=[{"role": "user", "content": "Reply with OK only."}],
+            temperature=0,
+            max_tokens=64,
+            timeout=45,
+        )
+        latency_ms = int((time.monotonic() - t0) * 1000)
+        return {"ok": True, "provider": "local_agent", "model": used_model, "reply": reply[:60], "latency_ms": latency_ms}
     base = (req.llm_api_base or cfg.get("llm_api_base") or "").strip()
     key = (req.llm_api_key if req.llm_api_key != "" else (cfg.get("llm_api_key") or "")).strip()
     model = (req.llm_model or cfg.get("llm_model") or "").strip()
@@ -1485,6 +1543,9 @@ def run_llm_test(req: LlmTestReq) -> dict[str, Any]:
 
 def run_llm_models(req: LlmModelsReq) -> dict[str, Any]:
     cfg = app_attr("load_config", load_config)()
+    if normalize_llm_provider(req.llm_provider or cfg.get("llm_provider")) == "local_agent":
+        agent = resolve_local_ai_agent({**cfg, "llm_local_agent": req.llm_local_agent or cfg.get("llm_local_agent") or "auto"})
+        return {"ok": True, "models": list(agent.get("models") or []) if agent else []}
     base = (req.llm_api_base or cfg.get("llm_api_base") or "").strip()
     key = (req.llm_api_key if req.llm_api_key != "" else (cfg.get("llm_api_key") or "")).strip()
     if not base:
@@ -1512,10 +1573,11 @@ def run_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
     cfg = app_attr("load_config", load_config)()
     if not app_attr("_llm_configured", _llm_configured)(cfg):
         raise HTTPException(status_code=400, detail="尚未配置大模型接口，请到右上角『设置』填写支持看图的模型。")
-    model_name = (cfg.get("llm_model") or "").strip()
+    is_local_agent = normalize_llm_provider(cfg.get("llm_provider")) == "local_agent"
+    model_name = ((cfg.get("llm_local_agent_model") if is_local_agent else cfg.get("llm_model")) or "").strip()
     has_role = bool(req.role_image.strip())
     has_video = bool(req.guide_video.strip())
-    if not model_name:
+    if not is_local_agent and not model_name:
         raise HTTPException(status_code=400, detail="请先在『设置』填写模型名称。")
     if not has_role and not has_video:
         raise HTTPException(status_code=400, detail="请先上传角色参考图或原动作视频。")
@@ -1523,9 +1585,6 @@ def run_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
     ensure_fn = app_attr("_ensure_upload_path", _ensure_upload_path)
     img_uri_fn = app_attr("_image_to_data_uri", _image_to_data_uri)
     vid_uri_fn = app_attr("_video_frames_to_data_uri", _video_frames_to_data_uri)
-    post_fn = app_attr("_post_chat_completion", _post_chat_completion)
-    req_mod = app_attr("requests", requests)
-    timeout_exc = getattr(getattr(req_mod, "exceptions", None), "Timeout", requests.exceptions.Timeout)
 
     strict = "Return STRICT JSON only — no markdown fences, no commentary. "
     if has_role:
@@ -1563,29 +1622,19 @@ def run_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
             {"type": "image_url", "image_url": {"url": image_uri}},
         ]
 
-    try:
-        resp = post_fn(
-            _llm_chat_url(cfg["llm_api_base"]),
-            headers=_llm_headers(cfg.get("llm_api_key", "")),
-            payload={
-                "model": model_name,
-                "messages": [
-                    {"role": "system", "content": sys_prompt},
-                    {"role": "user", "content": user_content},
-                ],
-                "temperature": 0.2,
-                "max_tokens": 1200,
-            },
-            timeout=60,
-        )
-    except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail="看图识别超时（60秒），请重试。") from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
-    if not resp.ok:
-        raise _vision_error(resp, model_name)
-
-    raw_text = _extract_llm_content(resp.json())
+    raw_text, used_model = app_attr("_invoke_llm_chat", _invoke_llm_chat)(
+        cfg,
+        messages=[
+            {"role": "system", "content": sys_prompt},
+            {"role": "user", "content": user_content},
+        ],
+        model_name=model_name,
+        temperature=0.2,
+        max_tokens=1200,
+        timeout=60,
+        use_vision_error=True,
+        timeout_detail="看图识别超时（60秒），请重试。",
+    )
     try:
         parsed = _parse_llm_json(raw_text)
     except Exception as exc:
@@ -1595,7 +1644,7 @@ def run_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
         char_type = str(parsed.get("char_type") or "").strip().lower()
         return {
             "ok": True,
-            "model": model_name,
+            "model": used_model,
             "role_desc": str(parsed.get("role_desc") or "").strip(),
             "char_type": char_type if char_type in ("realistic", "cartoon_3d", "anime") else "realistic",
             "is_turnaround": str(parsed.get("is_turnaround")).strip().lower() in ("true", "1", "yes"),
@@ -1604,7 +1653,7 @@ def run_analyze_media(req: AnalyzeMediaReq) -> dict[str, Any]:
     target_desc = str(parsed.get("target_desc") or "").strip()
     return {
         "ok": True,
-        "model": model_name,
+        "model": used_model,
         "target_desc": re.sub(r"^(the|a|an)\s+", "", target_desc, flags=re.I) if target_desc else "",
         "shot_note": str(parsed.get("shot_note") or "").strip(),
     }
@@ -1614,8 +1663,9 @@ def run_ai_write_prompt(req: AiWritePromptReq) -> dict[str, Any]:
     cfg = app_attr("load_config", load_config)()
     if not app_attr("_llm_configured", _llm_configured)(cfg):
         raise HTTPException(status_code=400, detail="尚未配置大模型接口，请到右上角『设置』填写支持看图的模型。")
-    model_name = (cfg.get("llm_model") or "").strip()
-    if not model_name:
+    is_local_agent = normalize_llm_provider(cfg.get("llm_provider")) == "local_agent"
+    model_name = ((cfg.get("llm_local_agent_model") if is_local_agent else cfg.get("llm_model")) or "").strip()
+    if not is_local_agent and not model_name:
         raise HTTPException(status_code=400, detail="请先在『设置』填写模型名称。")
     if req.mode not in ("image", "video_standard", "video_multiref", "video_fl2va"):
         raise HTTPException(status_code=400, detail=f"无效的写词模式：{req.mode}")
@@ -1715,32 +1765,20 @@ def run_ai_write_prompt(req: AiWritePromptReq) -> dict[str, Any]:
         getattr(req, "language", "") or ""
     )
 
-    post_fn = app_attr("_post_chat_completion", _post_chat_completion)
-    req_mod = app_attr("requests", requests)
-    timeout_exc = getattr(getattr(req_mod, "exceptions", None), "Timeout", requests.exceptions.Timeout)
-    try:
-        resp = post_fn(
-            _llm_chat_url(cfg["llm_api_base"]),
-            headers=_llm_headers(cfg.get("llm_api_key", "")),
-            payload={
-                "model": model_name,
-                "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": content}],
-                "temperature": 0.35,
-                "max_tokens": 3000,
-            },
-            timeout=90,
-        )
-    except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail="AI 写词超时（90秒），请重试。") from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"调用大模型接口失败：{exc}") from exc
-    if not resp.ok:
-        raise _vision_error(resp, model_name)
-
-    out = _clean_model_output(_extract_llm_content(resp.json()))
+    raw_out, used_model = app_attr("_invoke_llm_chat", _invoke_llm_chat)(
+        cfg,
+        messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": content}],
+        model_name=model_name,
+        temperature=0.35,
+        max_tokens=3000,
+        timeout=90,
+        use_vision_error=True,
+        timeout_detail="AI 写词超时（90秒），请重试。",
+    )
+    out = _clean_model_output(raw_out)
     if not out:
         raise HTTPException(status_code=502, detail="模型返回了空内容，请重试。")
-    return {"ok": True, "prompt": out, "model": model_name, "window_beats": req_beats}
+    return {"ok": True, "prompt": out, "model": used_model, "window_beats": req_beats}
 
 
 def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
@@ -1752,8 +1790,10 @@ def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
     if not app_attr("_llm_configured", _llm_configured)(cfg):
         raise HTTPException(status_code=400, detail="尚未在右上角『设置』配置大模型接口；无 AI 接口时可直接手写或使用模板。")
 
-    model_name = (cfg.get("llm_model") or "deepseek-chat").strip() or "deepseek-chat"
-    base_url = _llm_chat_url(cfg["llm_api_base"])
+    is_local_agent = normalize_llm_provider(cfg.get("llm_provider")) == "local_agent"
+    model_name = ((cfg.get("llm_local_agent_model") if is_local_agent else cfg.get("llm_model")) or ("deepseek-chat" if not is_local_agent else "")).strip()
+    if not is_local_agent and not model_name:
+        model_name = "deepseek-chat"
     sec_val = max(1.0, float(req.seconds or 5.0))
     eff_sec = app_attr("seconds_to_h3_frames", seconds_to_h3_frames)(sec_val) / 24.0
     req_beats = app_attr("_detect_requested_window_beats", _detect_requested_window_beats)(text, sec_val, req.window_beats)
@@ -1926,29 +1966,23 @@ def run_polish_prompt(req: PolishPromptReq) -> dict[str, Any]:
             getattr(req, "language", "") or ""
         )
 
-    payload: dict[str, Any] = {
-        "model": model_name,
-        "messages": [{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_prompt_input}],
-        "temperature": 0.35,
+    raw_out, used_model = app_attr("_invoke_llm_chat", _invoke_llm_chat)(
+        cfg,
+        messages=[{"role": "system", "content": sys_prompt}, {"role": "user", "content": user_prompt_input}],
+        model_name=model_name,
+        temperature=0.35,
+        max_tokens=1500 if req.mode == "image" else None,
+        timeout=60,
+        use_vision_error=False,
+        timeout_detail="AI 扩写超时（60秒），请重试。",
+        conn_error_prefix="调用大模型 API 失败: ",
+    )
+    return {
+        "prompt": _clean_model_output(raw_out),
+        "engine": "local_agent" if is_local_agent else "llm",
+        "model": used_model,
+        "window_beats": req_beats,
     }
-    if req.mode == "image":
-        payload["max_tokens"] = 1500
-
-    post_fn = app_attr("_post_chat_completion", _post_chat_completion)
-    try:
-        resp = post_fn(
-            base_url,
-            headers=_llm_headers(cfg.get("llm_api_key", "")),
-            payload=payload,
-            timeout=60,
-        )
-        if not resp.ok:
-            raise HTTPException(status_code=502, detail=f"大模型接口返回错误 ({resp.status_code}): {resp.text[:160]}")
-        return {"prompt": _clean_model_output(_extract_llm_content(resp.json())), "engine": "llm", "window_beats": req_beats}
-    except HTTPException:
-        raise
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"调用大模型 API 失败: {exc}") from exc
 
 
 __all__ = [
@@ -1968,6 +2002,7 @@ __all__ = [
     "_image_caption_language_rule",
     "_image_to_data_uri",
     "_inline_phrase",
+    "_invoke_llm_chat",
     "_is_within",
     "_llm_chat_url",
     "_llm_configured",
@@ -1991,6 +2026,7 @@ __all__ = [
     "format_extra_ref_roles_prompt",
     "run_ai_write_prompt",
     "run_analyze_media",
+    "run_llm_local_agents",
     "run_llm_models",
     "run_llm_test",
     "run_polish_prompt",

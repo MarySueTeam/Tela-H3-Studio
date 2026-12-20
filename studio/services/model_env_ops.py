@@ -1712,6 +1712,12 @@ def save_settings_service(req: SettingsReq) -> dict[str, Any]:
         cfg["extra_models_dirs"] = norm_extra_dirs
     if req.user_ui_mode in ("beginner", "pro"):
         cfg["user_ui_mode"] = req.user_ui_mode
+    if req.llm_provider is not None:
+        cfg["llm_provider"] = "local_agent" if str(req.llm_provider).strip().lower() == "local_agent" else "api"
+    if req.llm_local_agent is not None:
+        cfg["llm_local_agent"] = str(req.llm_local_agent).strip().lower() or "auto"
+    if req.llm_local_agent_model is not None:
+        cfg["llm_local_agent_model"] = str(req.llm_local_agent_model).strip()
     if req.llm_api_base is not None:
         cfg["llm_api_base"] = req.llm_api_base.strip()
     if req.clear_llm_key:

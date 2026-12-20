@@ -3475,14 +3475,31 @@
       <!-- Tab 2: AI & FFmpeg -->
       <div class="cfg-pane hidden" id="cfgPane-ai">
         <div class="cfg-section">
-          <div class="lbl" style="margin:0;"><span>AI 写词 / 视觉识别接口（OpenAI 兼容，留空可纯离线使用）</span></div>
-          <input type="text" id="cfgLlmBase" placeholder="Base URL，如 https://open.bigmodel.cn/api/paas/v4 或 http://localhost:11434/v1" />
-          <div class="g2">
-            <input type="password" id="cfgLlmKey" placeholder="API Key（留空保持已存密钥不变）" />
+          <div class="lbl" style="margin:0;"><span>AI 写词 / 视觉识别接口（支持自动直连本机 AI Agent 或手动填 API）</span></div>
+          <div class="seg" id="cfgLlmProviderSeg">
+            <button type="button" class="seg-item" data-val="local_agent" onclick="setLlmProviderMode('local_agent')">本地 AI Agent（免填 API）</button>
+            <button type="button" class="seg-item active" data-val="api" onclick="setLlmProviderMode('api')">手动 API 接口</button>
+          </div>
+          <div id="cfgLlmLocalBox" class="la-box hidden">
+            <div class="la-toolbar">
+              <span class="sub">自动识别本机已装 AI Agent，无需手动填写 API Key</span>
+              <button type="button" class="btn btn-sm" id="btnScanLocalAgents" onclick="scanLocalAiAgents(this, true)">扫描本机 Agent</button>
+            </div>
+            <div id="cfgLocalAgentList" class="la-grid"></div>
             <div style="display:flex;gap:5px;">
-              <input type="text" id="cfgLlmModel" list="llmModelsDatalist" placeholder="视觉模型名，如 glm-4.5v" style="flex:1;" />
-              <datalist id="llmModelsDatalist"></datalist>
-              <button class="btn btn-sm" onclick="fetchLlmModels(this)">拉取</button>
+              <input type="text" id="cfgLocalAgentModel" list="localAgentModelsDatalist" placeholder="可选：指定模型（留空使用该 Agent 默认模型）" style="flex:1;" />
+              <datalist id="localAgentModelsDatalist"></datalist>
+            </div>
+          </div>
+          <div id="cfgLlmApiBox" style="display:flex;flex-direction:column;gap:8px;">
+            <input type="text" id="cfgLlmBase" placeholder="Base URL，如 https://open.bigmodel.cn/api/paas/v4 或 http://localhost:11434/v1" />
+            <div class="g2">
+              <input type="password" id="cfgLlmKey" placeholder="API Key（留空保持已存密钥不变）" />
+              <div style="display:flex;gap:5px;">
+                <input type="text" id="cfgLlmModel" list="llmModelsDatalist" placeholder="视觉模型名，如 glm-4.5v" style="flex:1;" />
+                <datalist id="llmModelsDatalist"></datalist>
+                <button class="btn btn-sm" onclick="fetchLlmModels(this)">拉取</button>
+              </div>
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">

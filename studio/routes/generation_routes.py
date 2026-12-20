@@ -34,6 +34,7 @@ from studio.services.auto_shutdown import AUTO_SHUTDOWN
 from studio.services.comfy_llm import (
     run_ai_write_prompt,
     run_analyze_media,
+    run_llm_local_agents,
     run_llm_models,
     run_llm_test,
     run_polish_prompt,
@@ -247,6 +248,11 @@ def api_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
     return run_swap_watch_prompt(req)
 
 
+@router.get("/api/llm/local-agents")
+def api_llm_local_agents(force: bool = False) -> dict[str, Any]:
+    return run_llm_local_agents(force=force)
+
+
 @router.post("/api/llm/test")
 def api_llm_test(req: LlmTestReq) -> dict[str, Any]:
     return run_llm_test(req)
@@ -292,6 +298,7 @@ __all__ = [
     "api_history_delete_many",
     "api_history_delete_one",
     "api_history_rerun",
+    "api_llm_local_agents",
     "api_llm_models",
     "api_llm_test",
     "api_polish_prompt",

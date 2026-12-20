@@ -929,6 +929,69 @@ export function refreshSettingsGpuAndVram(opts = {}) {
   }
 }
 
+const _laState = { provider: 'api', agent: 'auto', list: [], recommended: '', scanned: false, scanning: false };
+
+function _syncLocalAgentDatalist() {
+  const dl = document.getElementById('localAgentModelsDatalist');
+  if (!dl) return;
+  const pickId = _laState.agent === 'auto' ? _laState.recommended : _laState.agent;
+  const found = _laState.list.find(a => a.id === pickId);
+  dl.innerHTML = (found?.models || []).map(m => `<option value="${esc(m)}"></option>`).join('');
+}
+
+function _renderLocalAiAgents() {
+  const host = document.getElementById('cfgLocalAgentList');
+  if (!host) return;
+  if (_laState.scanning) { host.innerHTML = `<div class="la-empty">正在扫描本机 AI Agent...</div>`; return; }
+  const ready = _laState.list.filter(a => a.available);
+  const broken = _laState.list.filter(a => a.status === 'broken');
+  const rec = ready.find(a => a.id === _laState.recommended) || ready[0] || null;
+  const autoCls = _laState.agent === 'auto' ? 'active' : '';
+  const cards = [
+    `<button type="button" class="la-card ${autoCls}" onclick="selectLocalAiAgent('auto')"><div class="la-head"><span class="la-name">自动优选</span><span class="la-badge ${rec ? 'ready' : ''}">${rec ? '推荐' : '未就绪'}</span></div><div class="la-meta">${esc(rec ? rec.name : '未检测到可用 Agent')}</div></button>`,
+    ...ready.map(a => `<button type="button" class="la-card ${_laState.agent === a.id ? 'active' : ''}" onclick="selectLocalAiAgent('${esc(a.id)}')"><div class="la-head"><span class="la-name" data-i18n-skip>${esc(a.name)}</span><span class="la-badge ready">已就绪</span></div><div class="la-meta">${esc(a.version || (a.kind === 'http' ? '本地服务' : 'CLI'))} · ${a.supports_vision ? '支持看图' : '纯文本'}</div></button>`),
+  ];
+  const brokenNote = broken.length ? ` · 异常已跳过：${broken.map(b => b.name).join('、')}` : '';
+  const foot = `<div class="la-foot">支持识别：Claude Code / Codex CLI / Gemini CLI / OpenCode / Ollama / LM Studio${esc(brokenNote)}</div>`;
+  host.innerHTML = ready.length ? (cards.join('') + foot) : (cards[0] + `<div class="la-empty">暂未检测到可用本地 Agent，可点击“扫描本机 Agent”或切回手动 API 接口。</div>` + foot);
+}
+
+export function setLlmProviderMode(mode, opts = {}) {
+  const next = mode === 'local_agent' ? 'local_agent' : 'api';
+  _laState.provider = next;
+  document.querySelectorAll('#cfgLlmProviderSeg .seg-item').forEach(b => b.classList.toggle('active', b.dataset.val === next));
+  document.getElementById('cfgLlmLocalBox')?.classList.toggle('hidden', next !== 'local_agent');
+  document.getElementById('cfgLlmApiBox')?.classList.toggle('hidden', next === 'local_agent');
+  if (next === 'local_agent' && !_laState.scanned && !opts?.silent) scanLocalAiAgents(null, false).catch(() => {});
+}
+
+export function selectLocalAiAgent(id) {
+  _laState.agent = String(id || 'auto').trim().toLowerCase() || 'auto';
+  _syncLocalAgentDatalist();
+  _renderLocalAiAgents();
+}
+
+export async function scanLocalAiAgents(btn = null, force = false) {
+  const orig = btn ? _getI18n().sourceText(btn) : '';
+  if (btn) { btn.disabled = true; btn.textContent = '扫描中...'; }
+  _laState.scanning = true;
+  _renderLocalAiAgents();
+  try {
+    const res = await callApiJson(`/api/llm/local-agents?force=${force ? 'true' : 'false'}`);
+    _laState.list = res.agents || [];
+    _laState.recommended = res.recommended_id || '';
+    _laState.scanned = true;
+    if (btn) toast(res.ready_count ? `已识别 ${res.ready_count} 个可用本地 Agent` : '未检测到可用本地 AI Agent');
+  } catch (err) {
+    if (btn) toast(err.message);
+  } finally {
+    _laState.scanning = false;
+    _syncLocalAgentDatalist();
+    _renderLocalAiAgents();
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  }
+}
+
 export function switchSettingsTab(tab) {
   const valid = ['models', 'ai', 'mcp', 'update', 'about'].includes(tab) ? tab : 'models';
   store.activeSettingsTab = valid;
@@ -936,6 +999,7 @@ export function switchSettingsTab(tab) {
   ['models', 'ai', 'mcp', 'update', 'about'].forEach(t => {
     document.getElementById('cfgPane-' + t)?.classList.toggle('hidden', t !== valid);
   });
+  if (valid === 'ai' && !_laState.scanned) scanLocalAiAgents(null, false).catch(() => {});
 }
 
 export function captureSettingsSnapshot() {
@@ -956,6 +1020,9 @@ export function captureSettingsSnapshot() {
     gpu_limit: String(g('cfgGpuLimit')?.value || '0'),
     video_codec: String(g('cfgVideoCodec')?.value || 'libx264'),
     video_preset: String(g('cfgVideoPreset')?.value || ''),
+    llm_provider: _laState.provider,
+    llm_local_agent: _laState.agent,
+    llm_local_agent_model: String(g('cfgLocalAgentModel')?.value || '').trim(),
     llm_base: String(g('cfgLlmBase')?.value || '').trim(),
     llm_key: String(g('cfgLlmKey')?.value || '').trim(),
     llm_model: String(g('cfgLlmModel')?.value || '').trim(),
@@ -1003,6 +1070,13 @@ export function fillSettingsModal() {
   const spEl = document.getElementById('cfgSpillDir');
   if (spEl) spEl.value = c.spill_dir || '';
 
+  _laState.provider = c.llm_provider === 'local_agent' ? 'local_agent' : 'api';
+  _laState.agent = c.llm_local_agent || 'auto';
+  const laModelEl = document.getElementById('cfgLocalAgentModel');
+  if (laModelEl) laModelEl.value = c.llm_local_agent_model || '';
+  setLlmProviderMode(_laState.provider, { silent: true });
+  _renderLocalAiAgents();
+  if (store.activeSettingsTab === 'ai') scanLocalAiAgents(null, false).catch(() => {});
   document.getElementById('cfgLlmBase').value = c.llm_api_base || '';
   document.getElementById('cfgLlmKey').value = '';
   document.getElementById('cfgLlmKey').placeholder = c.has_llm_key ? '已保存 API Key（留空保持不变）' : '填写 API Key（本地 Ollama 可留空）';
@@ -1141,6 +1215,9 @@ export async function testLlmConn(btn) {
     const res = await callApiJson('/api/llm/test', {
       method: 'POST',
       body: JSON.stringify({
+        llm_provider: _laState.provider,
+        llm_local_agent: _laState.agent,
+        llm_local_agent_model: document.getElementById('cfgLocalAgentModel')?.value || '',
         llm_api_base: document.getElementById('cfgLlmBase').value,
         llm_api_key: document.getElementById('cfgLlmKey').value,
         llm_model: document.getElementById('cfgLlmModel').value
@@ -1211,6 +1288,9 @@ export async function saveSettings(opts = {}) {
       video_codec: document.getElementById('cfgVideoCodec')?.value || 'libx264',
       video_preset: document.getElementById('cfgVideoPreset')?.value ?? '',
       comfyui_fallback: document.getElementById('cfgComfyFallback')?.checked !== false,
+      llm_provider: _laState.provider,
+      llm_local_agent: _laState.agent,
+      llm_local_agent_model: String(document.getElementById('cfgLocalAgentModel')?.value || '').trim(),
       llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
       llm_api_key: keyVal || null,
       llm_model: document.getElementById('cfgLlmModel').value.trim(),
@@ -1669,6 +1749,9 @@ registerActions({
   copyMcpClientJson,
   rotateMcpToken,
   configureMcpFirewall,
+  setLlmProviderMode,
+  scanLocalAiAgents,
+  selectLocalAiAgent,
   fetchLlmModels,
   testLlmConn,
   onRamBudgetModeChange,

@@ -205,6 +205,9 @@ class SettingsReq(MigratedModel):
     comfyui_fallback: bool | None = None
     extra_models_dirs: list[str] | None = None
     user_ui_mode: str | None = None
+    llm_provider: str | None = None
+    llm_local_agent: str | None = None
+    llm_local_agent_model: str | None = None
     llm_api_base: str | None = None
     llm_api_key: str | None = None
     clear_llm_key: bool = False
@@ -239,12 +242,17 @@ class UpdateSkipReq(MigratedModel):
 
 
 class LlmTestReq(MigratedModel):
+    llm_provider: str = ""
+    llm_local_agent: str = ""
+    llm_local_agent_model: str = ""
     llm_api_base: str = ""
     llm_api_key: str = ""
     llm_model: str = ""
 
 
 class LlmModelsReq(MigratedModel):
+    llm_provider: str = ""
+    llm_local_agent: str = ""
     llm_api_base: str = ""
     llm_api_key: str = ""
 
