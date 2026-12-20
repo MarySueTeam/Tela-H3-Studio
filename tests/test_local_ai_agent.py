@@ -285,6 +285,7 @@ class LocalAiAgentTests(unittest.TestCase):
 
             def fake_run(argv, **kwargs):
                 seen["argv"] = list(argv)
+                seen["stdin"] = kwargs.get("input", "")
                 return SimpleNamespace(returncode=0, stdout=stdout_txt, stderr="")
 
             with patch.object(la, "resolve_local_ai_agent", return_value=fake_agent), \
@@ -295,13 +296,50 @@ class LocalAiAgentTests(unittest.TestCase):
                 )
             self.assertEqual(reply, expected, aid)
             if aid == "antigravity":
+                self.assertIn("--disable-slash-commands", seen["argv"])
                 self.assertIn("--output-format", seen["argv"])
                 self.assertIn("gemini-4-hydrogen", seen["argv"])
+                self.assertEqual(seen["stdin"], "")
+                p_idx = seen["argv"].index("-p") + 1
+                self.assertIn("Say OK", seen["argv"][p_idx])
             elif aid == "zcode":
+                self.assertIn("--cwd", seen["argv"])
+                self.assertIn("--no-color", seen["argv"])
                 self.assertIn("--json", seen["argv"])
                 self.assertIn("glm-5", seen["argv"])
             elif aid == "dsh":
                 self.assertEqual(seen["argv"][1], "headless")
+
+    def test_antigravity_long_and_multimodal_writes_prompt_file(self):
+        fake_agent = {"id": "antigravity", "name": "Antigravity (agy)", "kind": "cli", "path": r"C:\fake\agy.exe", "available": True, "models": [], "default_model": ""}
+        long_sys = "S" * 22000
+        seen: dict = {}
+
+        def fake_run(argv, **kwargs):
+            cwd = Path(kwargs["cwd"])
+            seen["argv"] = list(argv)
+            seen["stdin"] = kwargs.get("input", "")
+            seen["prompt_txt"] = (cwd / "prompt.txt").read_text(encoding="utf-8") if (cwd / "prompt.txt").is_file() else ""
+            seen["img_exists"] = (cwd / "img_1.png").is_file()
+            return SimpleNamespace(returncode=0, stdout='{"result": "LONG OK"}', stderr="")
+
+        with patch.object(la, "resolve_local_ai_agent", return_value=fake_agent), \
+             patch.object(studio_app.subprocess, "run", side_effect=fake_run):
+            reply, _ = la.run_local_agent_chat(
+                {"llm_provider": "local_agent", "llm_local_agent": "antigravity"},
+                messages=[
+                    {"role": "system", "content": long_sys},
+                    {"role": "user", "content": [{"type": "text", "text": "Write video prompt"}, {"type": "image_url", "image_url": {"url": _TINY_PNG_URI}}]},
+                ],
+            )
+        self.assertEqual(reply, "LONG OK")
+        self.assertEqual(seen["stdin"], "")
+        self.assertIn("--dangerously-skip-permissions", seen["argv"])
+        self.assertIn("--disable-slash-commands", seen["argv"])
+        self.assertTrue(seen["img_exists"])
+        self.assertIn("S" * 100, seen["prompt_txt"])
+        self.assertIn("img_1.png", seen["prompt_txt"])
+        self.assertIn("Write video prompt", seen["prompt_txt"])
 
     def test_settings_modal_widened_and_provider_presets_present(self):
         root = Path(__file__).resolve().parents[1]

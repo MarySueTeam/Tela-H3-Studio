@@ -985,7 +985,7 @@ export function setLlmProviderMode(mode, opts = {}) {
   _laState.provider = next;
   document.querySelectorAll('#cfgLlmProviderSeg .seg-item').forEach(b => b.classList.toggle('active', b.dataset.val === next));
   document.getElementById('cfgLlmLocalBox')?.classList.toggle('hidden', next !== 'local_agent');
-  document.getElementById('cfgLlmApiBox')?.classList.toggle('hidden', next === 'local_agent');
+  document.getElementById('cfgLlmApiBox')?.classList.toggle('hidden', next === 'local_agent'); if (!opts?.silent) setTxt('cfgLlmStatus', '');
   if (next === 'local_agent' && !_laState.scanned && !opts?.silent) scanLocalAiAgents(null, false).catch(() => {});
 }
 

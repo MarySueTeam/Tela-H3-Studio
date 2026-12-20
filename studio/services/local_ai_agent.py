@@ -771,12 +771,20 @@ def run_local_agent_chat(
         tmpdir = Path(td)
         if aid == "antigravity":
             img_paths = _write_temp_images(tmpdir, images)
-            full_prompt = ("Attached image files to inspect:\n" + "\n".join(str(p) for p in img_paths) + "\n\n" + prompt_text) if img_paths else prompt_text
-            use_stdin = len(full_prompt) > 4000 or "\n" in full_prompt
-            args = ["-p", "Follow all instructions from stdin and return only the final answer." if use_stdin else full_prompt, "--output-format", "json"]
+            full_prompt = ("Attached image files in the current workspace directory to inspect:\n" + "\n".join(p.name for p in img_paths) + "\n\n" + prompt_text) if img_paths else prompt_text
+            if len(full_prompt) <= 18000 and not img_paths:
+                args = ["-p", full_prompt, "--disable-slash-commands", "--output-format", "json"]
+            else:
+                (tmpdir / "prompt.txt").write_text(full_prompt, encoding="utf-8")
+                instr = (
+                    "Read prompt.txt in the current workspace directory"
+                    + (" and inspect the attached image files listed in it" if img_paths else "")
+                    + ". Follow every instruction strictly and output ONLY the final requested result with no extra commentary."
+                )
+                args = ["-p", instr, "--disable-slash-commands", "--dangerously-skip-permissions", "--output-format", "json"]
             if model_override:
                 args += ["--model", model_override]
-            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text=full_prompt if use_stdin else "", timeout=timeout, agent_name=name)
+            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text="", timeout=timeout, agent_name=name)
             _raise_cli_err(proc, name)
             try:
                 reply = _parse_generic_json_output(proc.stdout)
@@ -784,7 +792,7 @@ def run_local_agent_chat(
                 raise HTTPException(status_code=502, detail=f"本地 Agent {name} 返回错误：{exc}") from exc
         elif aid == "zcode":
             img_paths = _write_temp_images(tmpdir, images)
-            args: list[str] = []
+            args: list[str] = ["--cwd", td, "--no-color"]
             for ip in img_paths:
                 args += ["--attach", str(ip)]
             if len(prompt_text) > 3500 or "\n" in prompt_text:
