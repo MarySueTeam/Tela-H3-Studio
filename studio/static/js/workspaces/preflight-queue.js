@@ -569,7 +569,7 @@ function _pqBuildSwapPayload(forSubmit = false) {
     guide_video: state.swap.vidPath || (forSubmit ? '' : '<guide_video>'),
     role_desc: state.swap.roleDesc,
     target_desc: state.swap.target,
-    custom_prompt: (isPro || state.swap.engine === 'viggle_edit') ? state.swap.customPrompt : '',
+    custom_prompt: state.swap.customPrompt || '',
     char_type: state.swap.charType,
     prompt_style: isPro ? document.getElementById('pSwapStyle').value : 'concise',
     is_turnaround: state.swap.isTurnaround,

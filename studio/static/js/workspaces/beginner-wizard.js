@@ -9,8 +9,9 @@
 import { state, store } from '../core/store-schema.js';
 import { esc, toast, registerActions, invokeAction, releaseVideoEl } from '../core/binding-actions.js';
 import { callApiJson } from '../core/api-stream.js';
-import { setImgSubmode, syncImgField } from './image-upscale.js';
-import { setSwapEngine, setVidSubmode, syncSwapField, syncVidField, onVidDurPreset } from './video-swap.js';
+import { setImgSubmode, syncImgField, syncUpscaleField } from './image-upscale.js';
+import { setSwapEngine, setSwapCharType, setVidSubmode, syncSwapField, syncVidField, onVidDurPreset, resolveSwapExtraRoles } from './video-swap.js';
+import { captureDraftPrompt } from '../components/media-prompt.js';
 import { applyMetaParamsToWorkspace, extractLastFrameToVideo, renderGallery, toggleGalleryStar } from '../components/stage-gallery.js';
 import { applyRecipe, schedulePreview } from './preflight-queue.js';
 import {
@@ -113,15 +114,14 @@ function _bwFullPipeline(t) {
   if (t === 'swap') {
     return [
       ...base,
-      { key: 'media', num: '02', label: '上传照片和视频' },
-      { key: 'prompt', num: '03', label: '换人说明' },
-      { key: 'finish', num: '04', label: '画幅与时长' },
+      { key: 'media', num: '02', label: '上传素材' },
+      { key: 'prompt', num: '03', label: '换人说明与生成' },
     ];
   }
   if (t === 'image') {
     return needMedia
-      ? [...base, { key: 'media', num: '02', label: '上传底图遮罩' }, { key: 'prompt', num: '03', label: '描述修改内容' }, { key: 'finish', num: '04', label: '构图画幅与生成' }]
-      : [...base, { key: 'prompt', num: '02', label: '描述想画的画面' }, { key: 'finish', num: '03', label: '构图画幅与生成' }];
+      ? [...base, { key: 'media', num: '02', label: '上传底图遮罩' }, { key: 'prompt', num: '03', label: '描述修改与构图' }]
+      : [...base, { key: 'prompt', num: '02', label: '写画面与构图' }];
   }
   return needMedia
     ? [...base, { key: 'media', num: '02', label: '上传素材' }, { key: 'prompt', num: '03', label: '写画面描述' }, { key: 'finish', num: '04', label: '画幅时长与生成' }]
@@ -265,31 +265,28 @@ function _bwRenderIntentCard(t, stepNum) {
   if (t === 'video') {
     const aspects = [['16:9', '🖥️ 横屏 16:9'], ['9:16', '📱 竖屏 9:16'], ['21:9', '🎬 宽屏 21:9'], ['1:1', '⬜ 方形 1:1']];
     const durs = [[5, '5 秒'], [10, '10 秒'], [15, '15 秒']];
-    const auds = [['generate', '🔊 原生有声'], ['none', '🔇 静音省显存']];
     return `<div class="card stack" style="gap:14px;">
-      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>画幅、时长与声音</div><span class="sub">选好后直接点下方开始生成</span></div>
+      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>画幅与时长</div><span class="sub">选好后直接点下方开始生成</span></div>
       ${sumBar}
       <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${st.aspect === v ? 'active' : ''}" onclick="pwBegSetField('video','aspect','${v}')">${l}</button>`).join('')}</div></div>
       <div class="bp-intent-group"><div class="lbl">视频时长</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${Number(st.seconds) === v ? 'active' : ''}" onclick="pwBegSetField('video','seconds',${v})">${l}</button>`).join('')}</div></div>
-      <div class="bp-intent-group"><div class="lbl">声音设置</div><div class="bp-intent-row">${auds.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.audioMode || 'generate') === v ? 'active' : ''}" onclick="pwBegSetField('video','audio','${v}')">${l}</button>`).join('')}</div></div>
     </div>`;
   }
-  if (t === 'swap') {
-    const aspects = [['auto', '🔄 跟随原视频'], ['9:16', '📱 竖屏 9:16'], ['16:9', '🖥️ 横屏 16:9']];
-    const durs = [['preview_5s', '⚡ 先试 5 秒（推荐）'], ['full', '🎞️ 完整原视频']];
-    return `<div class="card stack" style="gap:14px;">
-      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>画幅与换人时长</div><span class="sub">选好后直接点下方开始生成</span></div>
-      ${sumBar}
-      <div class="bp-intent-group"><div class="lbl">输出方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.aspect || 'auto') === v ? 'active' : ''}" onclick="pwBegSetField('swap','aspect','${v}')">${l}</button>`).join('')}</div></div>
-      <div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>
-    </div>`;
-  }
-  const aspects = [['9:16', '📱 竖屏 9:16'], ['3:4', '🖼️ 写真 3:4'], ['16:9', '🖥️ 横屏 16:9'], ['1:1', '⬜ 方形 1:1']];
-  return `<div class="card stack" style="gap:14px;">
-    <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>构图画幅</div><span class="sub">选好后直接点下方开始生成</span></div>
-    ${sumBar}
-    <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(st.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>
-  </div>`;
+  return '';
+}
+
+function _bwRenderSimpleUpscaleCards() {
+  const host = document.getElementById('bUpscaleSimpleCards');
+  if (!host) return;
+  const eng = state.upscale?.upscaler || 'relayvsr';
+  const sc = Number(state.upscale?.scale) || 2;
+  const cur = eng === 'relayvsr-x4' || sc === 4 ? 'fast4' : (eng.startsWith('seedvr2') ? 'quality2' : 'fast2');
+  const cards = [
+    ['fast2', '⚡', '快速放大 2 倍（推荐）', '几秒完成，日常视频和图片放大首选'],
+    ['fast4', '✨', '极速放大 4 倍', '适合低清素材一步拉到 4K 超清'],
+    ['quality2', '🎬', '皮肤质感精修 2 倍', '更细腻的人脸皮肤和毛发纹理'],
+  ];
+  host.innerHTML = `<div class="bw-up-grid">${cards.map(([k, ico, title, desc]) => `<button type="button" class="bw-up-card ${cur === k ? 'active' : ''}" onclick="bwPickUpscalePreset('${k}')"><div class="bw-up-top"><span class="bw-up-ico">${ico}</span>${cur === k ? '<span class="bw-pcard-act">✓ 已选</span>' : ''}</div><div class="bw-up-title">${esc(title)}</div><div class="bw-up-desc">${esc(desc)}</div></button>`).join('')}</div>`;
 }
 
 export function renderBeginnerPresetDocks() {
@@ -361,10 +358,7 @@ export function renderBeginnerPresetDocks() {
     if (mNav) {
       mNav.innerHTML = `
         <button type="button" class="btn" onclick="pwWizPrev('${t}')">← 上一步</button>
-        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
-          ${t === 'swap' ? `<button type="button" class="btn btn-sm" onclick="pwWizGo('swap','finish')">跳过写词，直接选画幅</button>` : ''}
-          <button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">${t === 'swap' ? '下一步：换人说明 ➔' : '下一步：写画面描述 ➔'}</button>
-        </div>`;
+        <button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">${t === 'swap' ? '下一步：填写换人说明 ➔' : '下一步：写画面描述 ➔'}</button>`;
     }
 
     // Optional ref image toggle on text-first prompt step
@@ -381,13 +375,28 @@ export function renderBeginnerPresetDocks() {
       }
     }
 
-    // Prompt step nav (always Prev and Next)
+    // Inline simple pills for final-step prompt screens (swap duration, image aspect)
+    if (t === 'swap') {
+      const sd = document.getElementById('bSwapInlineDur');
+      if (sd) {
+        const durs = [['preview_5s', '⚡ 先试 5 秒（推荐）'], ['full', '🎞️ 完整原视频']];
+        sd.innerHTML = `<div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row bw-inline-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.swap.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>`;
+      }
+    }
+    if (t === 'image') {
+      const ia = document.getElementById('bImgInlineAspect');
+      if (ia) {
+        const aspects = [['9:16', '📱 竖屏 9:16'], ['3:4', '🖼️ 写真 3:4'], ['16:9', '🖥️ 横屏 16:9'], ['1:1', '⬜ 方形 1:1']];
+        ia.innerHTML = `<div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row bw-inline-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.image.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>`;
+      }
+    }
+
+    // Prompt step nav (swap/image finish right here with #bWizFooter)
     const pNav = document.getElementById(`bWizNav-${t}-prompt`);
     if (pNav) {
-      const nextLbl = t === 'image' ? '下一步：选构图画幅 ➔' : '下一步：选画幅和时长 ➔';
-      pNav.innerHTML = `
-        <button type="button" class="btn" onclick="pwWizPrev('${t}')">← 上一步</button>
-        <button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">${nextLbl}</button>`;
+      pNav.innerHTML = (t === 'swap' || t === 'image')
+        ? ''
+        : `<button type="button" class="btn" onclick="pwWizPrev('${t}')">← 上一步</button><button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">下一步：选画幅和时长 ➔</button>`;
     }
 
     const finNum = steps.find(x => x.key === 'finish')?.num || '03';
@@ -395,12 +404,16 @@ export function renderBeginnerPresetDocks() {
     if (intent) intent.innerHTML = _bwRenderIntentCard(t, finNum);
   });
 
+  _bwRenderSimpleUpscaleCards();
   const bv = document.getElementById('beginnerView');
   const curT = store.task || 'video';
   if (bv && bv.dataset) {
     bv.dataset.bwTask = curT;
     const isWiz = ['video', 'swap', 'image'].includes(curT);
-    bv.dataset.bwStep = isWiz ? (_bwState.step[curT] || 'choose') : 'upscale';
+    const curSteps = _bwFullPipeline(curT);
+    const curStep = isWiz ? (_bwState.step[curT] || 'choose') : 'upscale';
+    bv.dataset.bwStep = curStep;
+    bv.dataset.bwFinal = (!isWiz || curStep === curSteps[curSteps.length - 1]?.key) ? '1' : '0';
     bv.dataset.bwOptMedia = isWiz && _bwState.optMediaOpen[curT] ? '1' : '0';
     const curAp = isWiz ? state[curT]?.activePreset : null;
     bv.dataset.bwMissing = (curAp && pwCheckPresetMissing(curAp)) ? '1' : '0';
@@ -416,15 +429,16 @@ export function pwToggleBegPicker(t) { pwWizBackToChoose(t || store.task); }
 export function pwWizGo(t, stepKey) {
   const tk = t || store.task || 'video';
   if (!['video', 'swap', 'image'].includes(tk)) return;
-  if (stepKey !== 'choose' && !state[tk]?.activePreset) {
+  const targetStep = ((tk === 'swap' || tk === 'image') && stepKey === 'finish') ? 'prompt' : (stepKey || 'choose');
+  if (targetStep !== 'choose' && !state[tk]?.activePreset) {
     const autoPick = _bwDefaultPickForTask(tk);
-    if (autoPick) pwApplyPresetToBeginner(tk, autoPick.id, { targetStep: stepKey });
+    if (autoPick) pwApplyPresetToBeginner(tk, autoPick.id, { targetStep });
     return;
   }
-  _bwState.step[tk] = stepKey || 'choose';
-  if (stepKey !== 'prompt') _bwState.optMediaOpen[tk] = false;
+  _bwState.step[tk] = targetStep;
+  if (targetStep !== 'prompt') _bwState.optMediaOpen[tk] = false;
   renderBeginnerPresetDocks();
-  if (stepKey === 'finish') schedulePreview(true);
+  if (targetStep === 'finish' || ((tk === 'swap' || tk === 'image') && targetStep === 'prompt')) schedulePreview(true);
 }
 
 export function pwWizNext(t) {
@@ -771,6 +785,44 @@ export async function bwOnSwapVideoUploaded() {
   }
 }
 
+export async function bwWatchSwapPrompt(btn) {
+  if ((state.swap.engine || 'ref2va') === 'viggle_edit') return toast('请直接输入要修改的内容');
+  if (!state.swap.rolePath) return toast('请先上传角色照片或首帧融图');
+  if (!state.swap.vidPath) return toast('请先上传原动作视频');
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '写词中...'; }
+  try {
+    const res = await callApiJson('/api/swap/watch-prompt', {
+      method: 'POST',
+      body: JSON.stringify({
+        role_image: state.swap.rolePath, guide_video: state.swap.vidPath,
+        extra_images: (state.swap.extraRefs || []).map(x => x.path),
+        extra_ref_roles: resolveSwapExtraRoles(), swap_scene_note: String(state.swap.sceneNote || ''),
+        prompt_style: 'h3_6section', swap_engine: state.swap.engine || 'ref2va',
+        keep_bg: true, keep_audio: true, blur_mode: state.swap.blurMode || 'none',
+        seconds: state.swap.durMode === 'preview_5s' ? 5.0 : Number(state.swap.vidMeta?.duration || 0),
+        notes: state.swap.target || '',
+      }),
+    });
+    const meta = res.meta || {};
+    if (meta.char_type) setSwapCharType(meta.char_type);
+    if (typeof meta.is_turnaround === 'boolean') syncSwapField('turn', meta.is_turnaround);
+    if (meta.target_desc) syncSwapField('target', meta.target_desc);
+    syncSwapField('customPrompt', res.prompt || '');
+    captureDraftPrompt('swap', res.prompt || '');
+    toast('AI 已填好换人提示词，可直接微调或开始换人');
+  } catch (err) { toast(err?.message || '写词失败'); }
+  finally { if (btn) { btn.disabled = false; btn.textContent = orig; } }
+}
+
+export function bwPickUpscalePreset(key) {
+  if (key === 'fast4') { syncUpscaleField('upscaler', 'relayvsr-x4'); syncUpscaleField('scale', 4); }
+  else if (key === 'quality2') { syncUpscaleField('upscaler', 'seedvr2-3b'); syncUpscaleField('scale', 2); }
+  else { syncUpscaleField('upscaler', 'relayvsr'); syncUpscaleField('scale', 2); }
+  syncUpscaleField('quant', 'int8');
+  _bwRenderSimpleUpscaleCards();
+}
+
 export function initBeginnerWizard() {
   _bwEnsureLightboxHost();
   if (!_bwState.escBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -814,6 +866,8 @@ registerActions({
   bwEnableViggleBlendMode,
   bwRenderSwapGuideBanners,
   bwOnSwapVideoUploaded,
+  bwWatchSwapPrompt,
+  bwPickUpscalePreset,
   pwOnBegDockDragOver,
   pwOnBegDockDragLeave,
   pwOnBegDockDrop,

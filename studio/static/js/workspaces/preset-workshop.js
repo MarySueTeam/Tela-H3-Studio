@@ -832,7 +832,7 @@ function _pwRenderPartsBin() {
 }
 
 function _pwPlainConflictText(msg) {
-  return String(msg || '').replace(/spark-warmup=[\d.]+/gi, '稀疏预热').replace(/O\(N²\)/g, '较高').replace(/--[\w-]+/g, '').replace(/\s+/g, ' ').trim();
+  return String(msg || '').replace(/spark-warmup=[\d.]+/gi, '稀疏预热').replace(/O\(N²\)/g, '高显存').replace(/--[\w-]+/g, '').replace(/\s+/g, ' ').trim();
 }
 
 function _pwRenderHealthStripInner() {

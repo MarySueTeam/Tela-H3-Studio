@@ -257,7 +257,7 @@
         <div class="step-hd" style="margin-bottom:0;">
           <div class="step-t"><span class="step-n" id="bSwapPromptStepNum">03</span><span id="bSwapStep2Title">告诉 AI 怎么换（可选）</span></div>
           <div style="display:flex;gap:5px;align-items:center;">
-            <button type="button" class="btn btn-sm btn-blue" id="bSwapWatchPromptBtn" onclick="aiWatchSwapPrompt(this)">AI 看片写词</button>
+            <button type="button" class="btn btn-sm btn-blue" id="bSwapWatchPromptBtn" onclick="bwWatchSwapPrompt(this)">AI 看片写词</button>
           </div>
         </div>
         <div id="bSwapRef2vaFields" class="stack" style="gap:10px;">
@@ -275,6 +275,10 @@
               <input type="text" id="bSwapRoleDesc" placeholder="简述性别、发型、服饰等核心外观" oninput="syncSwapField('role', this.value)" />
               <button class="btn btn-sm btn-blue" onclick="aiAnalyzeSwap('role', this)">AI 识别</button>
             </div>
+          </div>
+          <div>
+            <div class="lbl">怎么换 / 补充提示词 <span class="sub">可选，留空自动按上面生成</span></div>
+            <textarea id="bSwapCustomPrompt" rows="3" placeholder="选填：如保留原视频光线、换上黑色西装、自然微笑；也可点右上角「AI 看片写词」自动填写..." oninput="syncSwapField('customPrompt', this.value)" onblur="captureDraftPrompt('swap', this.value)"></textarea>
           </div>
           <details class="bw-tools-fold">
             <summary>更多换人细节与工具（可选）</summary>
@@ -314,6 +318,7 @@
             <div class="ph-body"></div>
           </details>
         </div>
+        <div id="bSwapInlineDur"></div>
         <div id="bSwapPinsRow" class="hidden">
           <div class="lbl"><span>关键帧锚定 (<code class="mono">--pins</code>，可选)</span><span class="sub">留空 = 三视图自由换人</span></div>
           <input type="text" class="mono" id="bSwapPins" placeholder="留空，或填帧号如 12,184 / none,0" oninput="syncSwapField('pins', this.value)" />
@@ -728,6 +733,7 @@
             </details>
           </div>
         </details>
+        <div id="bImgInlineAspect"></div>
         <div id="bImgOptMediaSlot"></div>
         <div class="bw-step-nav" id="bWizNav-image-prompt"></div>
       </div>
@@ -873,6 +879,8 @@
           <div class="step-t"><span class="step-n">2</span>选择超分引擎与倍率</div>
           <button type="button" class="btn btn-sm" onclick="openModal('modelsModal')">下载超分模型</button>
         </div>
+        <div id="bUpscaleSimpleCards"></div>
+        <div class="hidden" aria-hidden="true" data-beg-hidden-tech>
         <div class="g2">
           <div>
             <div class="lbl"><span>超分引擎 (<code class="mono">--upscaler</code>)</span></div>
@@ -913,6 +921,7 @@
               <option value="off">off</option>
             </select>
           </div>
+        </div>
         </div>
       </div>
     </div>

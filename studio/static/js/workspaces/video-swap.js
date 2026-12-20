@@ -74,7 +74,7 @@ export function setSwapEngine(eng, opts = {}) {
   if (encRow) encRow.className = isRemake ? 'g2' : 'g3';
 
   const bT2 = document.getElementById('bSwapStep2Title');
-  if (bT2) bT2.textContent = isEdit ? '描述视频修改与关键帧锚定' : (isRemake ? '描述新角色（可选关键帧锚定）' : '告诉 AI 怎么换');
+  if (bT2) bT2.textContent = isEdit ? '描述视频修改内容' : '填写换人说明与提示词';
   const pT2 = document.getElementById('psStep2Title');
   if (pT2) pT2.textContent = isEdit ? '编辑参考帧、原视频与编辑指令' : '角色图、原视频与定向指令';
   const pPL = document.getElementById('psPromptLabel');
@@ -170,7 +170,7 @@ export function syncSwapField(field, val) {
     if (pKu && document.activeElement !== pKu) pKu.value = val;
   } else if (field === 'customPrompt') {
     state.swap.customPrompt = String(val || '');
-    ['bSwapEditPrompt', 'pSwapCustomPrompt'].forEach(id => { const el = document.getElementById(id); if (el && el.value !== state.swap.customPrompt) el.value = state.swap.customPrompt; });
+    ['bSwapEditPrompt', 'bSwapCustomPrompt', 'pSwapCustomPrompt'].forEach(id => { const el = document.getElementById(id); if (el && el.value !== state.swap.customPrompt) el.value = state.swap.customPrompt; });
   } else if (field === 'sceneNote') {
     state.swap.sceneNote = String(val ?? '');
     ['bSwapSceneNote', 'pSwapSceneNote'].forEach(id => { const el = document.getElementById(id); if (el && el.value !== state.swap.sceneNote) el.value = state.swap.sceneNote; });
