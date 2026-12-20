@@ -535,19 +535,13 @@ function _pqOverlayBeginnerPreset(kind, body) {
   }
   const latMounted = kind !== 'image' && sl?.upscale?.latent && sl.upscale.latent !== 'off';
   const pixMounted = !!(sl?.upscale?.pixel && sl.upscale.pixel !== 'off');
-  const lfMounted = kind === 'video' && !!(sl?.bonus?.lockface_mounted || sl?.bonus?.lockface || sl?.base?.submode === 'multiref');
   if (bp) {
     if (latMounted) out.latent_upscaler = bp.latent ? sl.upscale.latent : 'off';
     if (pixMounted) out.upscaler = bp.pixel ? sl.upscale.pixel : 'off';
-    if (kind === 'video' && lfMounted) {
-      if (bp.lockface) {
-        out.video_submode = 'multiref';
-        const ckLow = String(out.checkpoint || '').toLowerCase();
-        if (ckLow.includes('fl2va') && !ckLow.includes('ref2va')) out.checkpoint = 'auto';
-      } else {
-        out.video_submode = state.video.submode || sl?.base?.non_lockface_submode || 'standard';
-      }
-    }
+  }
+  if (kind === 'video' && out.video_submode === 'multiref') {
+    const ckLow = String(out.checkpoint || '').toLowerCase();
+    if (ckLow.includes('fl2va') && !ckLow.includes('ref2va')) out.checkpoint = 'auto';
   }
   const preferRole = (kind === 'video' && out.video_submode === 'multiref') ? 'ref2va' : (p.prefer_role || '');
   if (p.lora != null) out.lora = _pqResolvePresetLora(p.lora, preferRole);

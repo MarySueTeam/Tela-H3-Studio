@@ -154,14 +154,36 @@ class PresetWorkshopTests(unittest.TestCase):
         self.assertEqual(l_lx4_fl, "minimax_h3_fl2v_turbo_4step_v0.1.safetensors")
         self.assertEqual(l_lx8_ref, "minimax_h3_ref2v_turbo_8step_v1.0.safetensors")
 
-    def test_config_center_video_categories_and_no_fasth3_or_lockface_card(self):
-        src = (Path(__file__).resolve().parents[1] / "studio" / "static" / "js" / "workspaces" / "preset-workshop.js").read_text(encoding="utf-8")
-        for cat in ("id: 'original'", "id: 'cinema'", "id: 'mainstream'", "id: 'fast'", "id: 'extend'"):
-            self.assertIn(cat, src)
-        for card in ("id: 'scene_native25'", "id: 'scene_czx15'", "id: 'scene_pika'", "id: 'scene_lightx2v'", "id: 'scene_anyflow'", "id: 'scene_pih3'", "id: 'scene_lowvram'", "id: 'scene_extend'"):
-            self.assertIn(card, src)
-        self.assertNotIn("id: 'scene_lockface'", src)
-        self.assertNotIn("fasth3", src.lower())
+    def test_config_center_video_categories_and_no_fasth3_or_lockface_plugin(self):
+        root = Path(__file__).resolve().parents[1]
+        pw_src = (root / "studio" / "static" / "js" / "workspaces" / "preset-workshop.js").read_text(encoding="utf-8")
+        bw_src = (root / "studio" / "static" / "js" / "workspaces" / "beginner-wizard.js").read_text(encoding="utf-8")
+        pq_src = (root / "studio" / "static" / "js" / "workspaces" / "preflight-queue.js").read_text(encoding="utf-8")
+        for cat in ("id: 'original'", "id: 'cinema'", "id: 'mainstream'", "id: 'fast'", "id: 'modes'"):
+            self.assertIn(cat, pw_src)
+        self.assertNotIn("id: 'extend'", pw_src)
+        for card in (
+            "id: 'scene_native25'",
+            "id: 'scene_czx15'",
+            "id: 'scene_pika'",
+            "id: 'scene_lightx2v'",
+            "id: 'scene_anyflow'",
+            "id: 'scene_pih3'",
+            "id: 'scene_lowvram'",
+            "id: 'scene_multiref'",
+            "id: 'scene_extend'",
+        ):
+            self.assertIn(card, pw_src)
+        self.assertNotIn("fasth3", pw_src.lower())
+        self.assertNotIn("lockface_mounted", pw_src)
+        self.assertNotIn("pwToggleBonus('lockface')", pw_src)
+        self.assertNotIn("non_lockface_submode", pw_src)
+        self.assertIn("pwToggleAllowVariants", pw_src)
+        self.assertIn("bwPickBegVariant", bw_src)
+        self.assertNotIn("暂不用锁脸", bw_src)
+        self.assertNotIn("lockfaceActive", bw_src)
+        self.assertNotIn("lockfaceMounted", pq_src)
+        self.assertNotIn("bp.lockface", pq_src)
 
 
 if __name__ == "__main__":

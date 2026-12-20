@@ -29,6 +29,7 @@ import {
   pwSetImportTargetTask,
   pwGetDefaultRecipeId,
   pwPluginInfo,
+  pwApplyVariantToPreset,
 } from './preset-workshop.js';
 
 const _bwState = {
@@ -60,14 +61,12 @@ function _bwActivePlugins(t) {
     ...base,
     latentActive: base.latentMounted ? !!bp.latent : false,
     pixelActive: base.pixelMounted ? !!bp.pixel : false,
-    lockfaceActive: base.lockfaceMounted ? !!bp.lockface : false,
   };
 }
 
 function _bwRenderPluginToggles(t, compact = false) {
   const pi = _bwActivePlugins(t);
   const items = [];
-  if (pi.lockfaceMounted && t === 'video') items.push(['lockface', pi.lockfaceActive, '多图锁脸 · Ref2VA', '锁脸']);
   if (pi.latentMounted) items.push(['latent', pi.latentActive, `潜空间二采 · ${pi.latentLabel}`, '二采']);
   if (pi.pixelMounted) items.push(['pixel', pi.pixelActive, `像素超分 · ${pi.pixelLabel}`, '超分']);
   if (!items.length) return '';
@@ -79,10 +78,6 @@ function _bwRenderPluginToggles(t, compact = false) {
 
 function _bwPresetSubmode(preset, t) {
   const s = preset?.slots?.base;
-  if (t === 'video' && state.video?.activePreset?.id === preset?.id && state.video?.begPlugins) {
-    if (state.video.begPlugins.lockface && (preset?.slots?.bonus?.lockface_mounted || preset?.slots?.bonus?.lockface || s?.submode === 'multiref')) return 'multiref';
-    if (s?.submode === 'multiref' && state.video.begPlugins.lockface === false) return String(s.non_lockface_submode || 'standard');
-  }
   if (s?.submode) return String(s.submode);
   const p = preset?.params || {};
   if (t === 'swap') return String(p.swap_engine || 'ref2va');
@@ -297,6 +292,11 @@ function _bwRenderIntentCard(t, stepNum) {
   </button>`;
   if (t === 'video') {
     const sub = _bwPresetSubmode(state.video?.activePreset, 'video');
+    const pi = _bwActivePlugins('video');
+    const curPresetId = state.video?.activePreset?.slots?.sampling?.preset || '';
+    const variantRow = pi.allowVariants.length > 1
+      ? `<div class="bp-intent-group"><div class="lbl">生成档位</div><div class="bp-intent-row">${pi.allowVariants.map(v => `<button type="button" class="bp-pill-btn ${curPresetId === v.id ? 'active' : ''}" onclick="bwPickBegVariant('video','${esc(v.id)}')">${esc(v.pill)}</button>`).join('')}</div></div>`
+      : '';
     const aspects = [
       ...(sub === 'extend' ? [['auto', '🔗 跟随原视频（推荐）']] : []),
       ['16:9', '🖥️ 横屏 16:9'], ['9:16', '📱 竖屏 9:16'], ['21:9', '🎬 宽屏 21:9'], ['1:1', '⬜ 方形 1:1'],
@@ -307,6 +307,7 @@ function _bwRenderIntentCard(t, stepNum) {
       ${sumBar}
       <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${st.aspect === v ? 'active' : ''}" onclick="pwBegSetField('video','aspect','${v}')">${l}</button>`).join('')}</div></div>
       <div class="bp-intent-group"><div class="lbl">视频时长</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${Number(st.seconds) === v ? 'active' : ''}" onclick="pwBegSetField('video','seconds',${v})">${l}</button>`).join('')}</div></div>
+      ${variantRow}
       ${_bwRenderPluginToggles('video', false)}
     </div>`;
   }
@@ -454,7 +455,7 @@ export function renderBeginnerPresetDocks() {
     }
     const vsub = state.video?.submode || 'standard';
     if (vsub === 'multiref') {
-      notice.innerHTML = `<div class="bw-swap-tip is-info" style="margin-bottom:10px;"><span>👤 <b>多图锁脸已开启：</b>必须上传至少 1 张人物参考图（底座已自动锁定为 Ref2VA 模型）。</span><button type="button" class="btn btn-sm" onclick="bwToggleBegPlugin('video','lockface')">暂不用锁脸</button></div>`;
+      notice.innerHTML = `<div class="bw-swap-tip is-info" style="margin-bottom:10px;"><span>👤 <b>多图参考 / 锁脸模式：</b>必须上传至少 1 张人物参考图（底座已自动锁定为 Ref2VA 模型）。</span></div>`;
     } else if (vsub === 'extend') {
       notice.innerHTML = `<div class="bw-swap-tip is-info" style="margin-bottom:10px;"><span>🎞️ <b>视频无缝续拍：</b>上传上一段 MP4 / MOV 视频，系统会无缝接续原片动作和声音继续往下拍。</span></div>`;
     } else { notice.innerHTML = ''; }
@@ -506,7 +507,7 @@ export function pwWizNext(t) {
   const idx = steps.findIndex(x => x.key === _bwState.step[tk]);
   if (tk === 'video' && _bwState.step.video === 'media') {
     if (state.video.submode === 'multiref' && !(state.video.multiItems || []).some(x => x.media_type === 'image' || !x.media_type)) {
-      return toast('已开启多图锁脸，请先上传至少 1 张人物参考图');
+      return toast('多图参考 / 锁脸模式请先上传至少 1 张人物参考图');
     }
     if (state.video.submode === 'extend' && !state.video.extendPath) {
       return toast('请先上传前续视频片段，再进入下一步');
@@ -559,7 +560,7 @@ export function bwToggleBegPlugin(t, pluginKey) {
   const ap = state[t]?.activePreset;
   if (!ap || !state[t]) return;
   const base = pwPluginInfo(ap.slots);
-  if (!state[t].begPlugins) state[t].begPlugins = { latent: base.latentActive, pixel: base.pixelActive, lockface: base.lockfaceActive };
+  if (!state[t].begPlugins) state[t].begPlugins = { latent: base.latentActive, pixel: base.pixelActive };
   const bp = state[t].begPlugins;
   const nextOn = !bp[pluginKey];
   if (pluginKey === 'latent' && base.latentMounted) {
@@ -570,21 +571,21 @@ export function bwToggleBegPlugin(t, pluginKey) {
     bp.pixel = nextOn;
     syncChainedUpscale(t, 'upscaler', nextOn ? base.pixelModel : 'off');
     toast(nextOn ? `已开启像素超分（${base.pixelLabel}）` : '已关闭像素超分（挂了也可跳过）');
-  } else if (pluginKey === 'lockface' && t === 'video' && base.lockfaceMounted) {
-    bp.lockface = nextOn;
-    if (nextOn) {
-      setVidSubmode('multiref');
-      if (!(state.video.multiItems || []).some(x => x.media_type === 'image' || !x.media_type)) _bwState.step.video = 'media';
-      toast('已开启多图锁脸：必须上传至少 1 张人物参考图（底座已锁定 Ref2VA）');
-    } else {
-      const nonSub = ap?.slots?.base?.non_lockface_submode || 'standard';
-      setVidSubmode(nonSub);
-      if (_bwState.step.video === 'media' && !_bwPresetNeedsMedia(ap, 'video')) _bwState.step.video = 'prompt';
-      toast('已关闭多图锁脸（挂了也可跳过）');
-    }
   }
   renderBeginnerPresetDocks();
   schedulePreview(true);
+}
+
+export function bwPickBegVariant(t, variantId) {
+  const ap = state[t]?.activePreset;
+  if (!ap || !variantId || !state[t]) return;
+  const pi = pwPluginInfo(ap.slots);
+  const hit = pi.allowVariants.find(v => v.id === variantId);
+  if (!hit) return;
+  state[t].activePreset = pwApplyVariantToPreset(ap, variantId);
+  renderBeginnerPresetDocks();
+  schedulePreview(true);
+  toast(`已切换档位：${hit.pill}`);
 }
 
 export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
@@ -602,14 +603,14 @@ export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
   const compiled = pwCompileSlotsToV2();
   const pi = pwPluginInfo(compiled.slots);
   state[t].activePreset = { ...target, slots: compiled.slots, params: compiled.params, required_models: target.required_models || compiled.required_models };
-  state[t].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive, lockface: pi.lockfaceActive };
+  state[t].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive };
   _bwState.optMediaOpen[t] = false;
   const needMedia = _bwPresetNeedsMedia(state[t].activePreset, t);
   const desired = opts.targetStep && ['media', 'prompt', 'finish'].includes(opts.targetStep) ? opts.targetStep : (needMedia ? 'media' : 'prompt');
   _bwState.step[t] = (desired === 'media' && !needMedia) ? 'prompt' : desired;
 
   if (t === 'video') {
-    const sub = pi.lockfaceActive ? 'multiref' : (compiled.slots.base.submode || 'standard');
+    const sub = compiled.slots.base.submode || 'standard';
     if (['standard', 'fl2va', 'multiref', 'inpaint', 'extend'].includes(sub)) setVidSubmode(sub);
     if (sub === 'extend') syncVidField('aspect', 'auto');
     else if (state.video.aspect === 'auto') syncVidField('aspect', (compiled.slots.base.aspect && compiled.slots.base.aspect !== 'auto') ? compiled.slots.base.aspect : '16:9');
@@ -641,7 +642,7 @@ export function bwOnWorkshopApplied(targetTask) {
   const ap = state[tk]?.activePreset;
   if (ap) {
     const pi = pwPluginInfo(ap.slots);
-    state[tk].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive, lockface: pi.lockfaceActive };
+    state[tk].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive };
   }
   _bwState.optMediaOpen[tk] = false;
   _bwState.step[tk] = _bwPresetNeedsMedia(ap, tk) ? 'media' : 'prompt';
@@ -966,7 +967,7 @@ export function initBeginnerWizard() {
       if (state[t]) {
         const pi = pwPluginInfo(rec.slots);
         state[t].activePreset = rec;
-        state[t].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive, lockface: pi.lockfaceActive };
+        state[t].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive };
         _bwState.step[t] = _bwPresetNeedsMedia(rec, t) ? 'media' : 'prompt';
       }
       applyRecipe(rec.id, { preserveCanvas: true });
@@ -989,6 +990,7 @@ registerActions({
   pwClearBeginnerPreset,
   pwApplyPresetToBeginner,
   bwToggleBegPlugin,
+  bwPickBegVariant,
   bwOnWorkshopApplied,
   bwSetCatFilter,
   bwOnPresetDeleted,

@@ -18,12 +18,12 @@ const _PW_CZX15_KNOTS = '1,0.99,0.975,0.95,0.915,0.87,0.81,0.735,0.645,0.545,0.4
 
 function _pwMakeSlots(ov = {}) {
   return {
-    base: { target_task: 'video', submode: 'standard', non_lockface_submode: '', prefer_role: 'auto_submode', checkpoint: 'auto', dit_quant: 'auto', aspect: '16:9', mp: '0.98', seconds: 5, pins: '', keyframe_until: 0.9, role_input_mode: 'character', ...(ov.base || {}) },
-    sampling: { preset: 'pika6', sampler: 'lcm', steps: 0, cfg: 1.0, shift: '', knots: PIKA_6STEP_KNOTS, dwd_adapter: '', spark_mode: 'on', spark_tau: null, spark_warmup: null, spark_min_rows: null, step_cache: 'off', spectral: 'off', window_mode: 'auto', ...(ov.sampling || {}) },
+    base: { target_task: 'video', submode: 'standard', prefer_role: 'auto_submode', checkpoint: 'auto', dit_quant: 'auto', aspect: '16:9', mp: '0.98', seconds: 5, pins: '', keyframe_until: 0.9, role_input_mode: 'character', ...(ov.base || {}) },
+    sampling: { preset: 'pika6', sampler: 'lcm', steps: 0, cfg: 1.0, shift: '', knots: PIKA_6STEP_KNOTS, dwd_adapter: '', spark_mode: 'on', spark_tau: null, spark_warmup: null, spark_min_rows: null, step_cache: 'off', spectral: 'off', window_mode: 'auto', allow_variants: [], ...(ov.sampling || {}) },
     loras: { primary: 'auto_pika', primary_strength: 1.0, secondary: '', secondary_strength: 0.8, extra: [], ...(ov.loras || {}) },
     upscale: { latent: 'off', latent_enabled: true, latent_mode: 'split', latent_scale: 2.0, latent_denoise: 0.45, pixel: 'off', pixel_enabled: true, pixel_scale: 2.0, pixel_detail: 1.0, pixel_color_fix: 'lab', pixel_tile: 0, ...(ov.upscale || {}) },
     hardware: { vram_policy: 'auto', refiner_residency: 'auto', video_codec: 'auto', audio_mode: 'generate', metadata_mode: 'embed', preload_codecs: 'auto', ...(ov.hardware || {}) },
-    bonus: { controlnet: 'off', refmod: false, inpaint: false, extend: false, lockface_mounted: false, lockface: false, ...(ov.bonus || {}) },
+    bonus: { controlnet: 'off', refmod: false, inpaint: false, ...(ov.bonus || {}) },
   };
 }
 
@@ -38,10 +38,10 @@ const _PW_SLOTS_META = [
 const _PW_CAT_GROUPS = {
   video: [
     { id: 'original', label: '🎯 原版配置', hint: '原生 25 步 + TeaCache，无二采无超分基准画质' },
-    { id: 'cinema', label: '🎬 高清电影模式', hint: 'CZX 15 步招牌电影渐进流，二采 / 超分 / 锁脸插件可选' },
+    { id: 'cinema', label: '🎬 高清电影模式', hint: 'CZX 15 步招牌电影渐进流，二采 / 超分插件可选' },
     { id: 'mainstream', label: '★ 常用主力', hint: 'Pika 与 LightX2V 双主力，支持切换步数模型与挂插件' },
     { id: 'fast', label: '⚡ 快速抽卡验证', hint: 'AnyFlow / pi-H3 / 8G–12G 小显存稳跑，小显卡也可用' },
-    { id: 'extend', label: '🎞️ 视频续拍', hint: '接续已有视频的动作与声音，无缝往下拍长剧情' },
+    { id: 'modes', label: '🎞️ 专场模式', hint: '多图人物锁脸（Ref2VA）与视频无缝续拍（Extend）' },
   ],
   swap: [
     { id: 'viggle_blend', label: '⚡ Viggle 换人', hint: '首帧融图锁第 0 帧最稳，或自由动作换人' },
@@ -70,16 +70,18 @@ const _PW_SAMPLING_PRESETS = [
 
 const _pwSmpById = id => _PW_SAMPLING_PRESETS.find(p => p.id === id);
 const _pwSmpOv = id => { const p = _pwSmpById(id); return p ? { preset: p.id, sampler: p.sampler, steps: p.steps, cfg: p.cfg, shift: p.shift, knots: p.knots, dwd_adapter: p.dwd, spark_mode: p.spark_mode, spark_tau: p.spark_tau, spark_warmup: p.spark_warmup, spark_min_rows: p.spark_min_rows, step_cache: p.step_cache, window_mode: p.window_mode } : {}; };
+const _pwVariantFamilyFor = id => (id === 'pika6' || id === 'pika8') ? ['pika6', 'pika8'] : ((id === 'lightx2v8' || id === 'lightx2v4') ? ['lightx2v8', 'lightx2v4'] : ((id === 'anyflow4' || id === 'anyflow6' || id === 'anyflow8') ? ['anyflow4', 'anyflow6', 'anyflow8'] : []));
 
 const _PW_SCENE_CARDS = [
-  { id: 'scene_native25', recipeId: 'builtin_native25_tea', targetTask: 'video', category: 'original', icon: '🎯', title: '原生 25步原版（TeaCache）', desc: '免加速 LoRA 基准无损画质，默认开启 TeaCache，不开二采与超分。', chips: ['25步原版', 'TeaCache'], recommendedVram: 24, tiers: ['blackwell_32g', 'high_24g'], slots: _pwMakeSlots({ base: { submode: 'standard', non_lockface_submode: 'standard', prefer_role: 'fl2va' }, sampling: _pwSmpOv('native25'), loras: { primary: 'none' }, upscale: { latent: 'off', pixel: 'off' }, bonus: { lockface_mounted: true, lockface: false } }) },
-  { id: 'scene_czx15', recipeId: 'builtin_czx15', targetTask: 'video', category: 'cinema', icon: '🎬', title: '高清电影模式 · CZX 15步', desc: '招牌 15 步电影渐进流，光影层次拉满，可按需勾选二采/超分/锁脸。', chips: ['15步精绘', '招牌电影感'], recommendedVram: 24, tiers: ['blackwell_32g', 'high_24g'], slots: _pwMakeSlots({ base: { submode: 'standard', non_lockface_submode: 'standard', prefer_role: 'fl2va', mp: '0.5', seconds: 15 }, sampling: _pwSmpOv('czx15'), loras: { primary: 'none' }, upscale: { latent: '3d_conv_v1', latent_enabled: false, pixel: 'relayvsr', pixel_enabled: false }, bonus: { lockface_mounted: true, lockface: false } }) },
-  { id: 'scene_pika', recipeId: 'builtin_pika6', targetTask: 'video', category: 'mainstream', icon: '★', title: 'Pika 常用主力', desc: '日常出片最均衡，支持切换 6步 Flex / 8步 HD，插件按需打钩。', chips: ['主力均衡', '可选插件'], recommendedVram: 12, tiers: ['mid_16g', 'high_24g', 'unknown'], variants: ['pika6', 'pika8'], slots: _pwMakeSlots({ base: { submode: 'standard', non_lockface_submode: 'standard' }, sampling: _pwSmpOv('pika6'), loras: { primary: 'auto_pika' }, upscale: { latent: '3d_conv_v1', latent_enabled: false, pixel: 'relayvsr', pixel_enabled: false }, bonus: { lockface_mounted: true, lockface: false } }) },
-  { id: 'scene_lightx2v', recipeId: 'builtin_lightx2v8', targetTask: 'video', category: 'mainstream', icon: '🎥', title: 'LightX2V 常用主力（首尾帧）', desc: '官方首尾帧主力，大动作与运镜过渡更稳，可切换 8步 / 4步档位。', chips: ['首尾帧主力', '高动态'], recommendedVram: 16, tiers: ['blackwell_32g', 'mid_16g'], variants: ['lightx2v8', 'lightx2v4'], slots: _pwMakeSlots({ base: { submode: 'fl2va', non_lockface_submode: 'fl2va', prefer_role: 'fl2va' }, sampling: _pwSmpOv('lightx2v8'), loras: { primary: 'auto_lightx2v' }, upscale: { latent: '3d_conv_v1', latent_enabled: false, pixel: 'relayvsr', pixel_enabled: false }, bonus: { lockface_mounted: true, lockface: false } }) },
-  { id: 'scene_anyflow', recipeId: 'builtin_anyflow2', targetTask: 'video', category: 'fast', icon: '⚡', title: 'AnyFlow 2.0 快速抽卡', desc: 'NVIDIA 连续轨极速试构图，单文件可切 4/6/8 步，小显卡也能快速验证。', chips: ['快速抽卡', '4/6/8步'], recommendedVram: 8, tiers: ['mid_16g', 'low_8_12g'], variants: ['anyflow4', 'anyflow6', 'anyflow8'], slots: _pwMakeSlots({ base: { submode: 'standard', non_lockface_submode: 'standard', mp: '0.5' }, sampling: _pwSmpOv('anyflow4'), loras: { primary: 'auto_anyflow2' }, upscale: { latent: 'off', pixel: 'off' }, bonus: { lockface_mounted: true, lockface: false } }) },
-  { id: 'scene_pih3', recipeId: 'builtin_pih3_dwd', targetTask: 'video', category: 'fast', icon: '🚀', title: 'pi-H3 1.5 · 4步免解码秒出', desc: '绕过 3D VAE 直接出片，自动锁 INT8 底座 + 单次直出，秒看动作。', chips: ['4步免解码', 'INT8锁定'], recommendedVram: 12, tiers: [], slots: _pwMakeSlots({ base: { submode: 'standard', non_lockface_submode: 'standard', prefer_role: 'fl2va', dit_quant: 'int8', mp: '0.5' }, sampling: _pwSmpOv('pih3_dwd'), loras: { primary: 'none' }, upscale: { latent: 'off', pixel: 'off' }, bonus: { lockface_mounted: false, lockface: false } }) },
-  { id: 'scene_lowvram', recipeId: '', targetTask: 'video', category: 'fast', icon: '🛡️', title: '8G–12G 小显存稳跑流', desc: '自动开启低显存流式加载、内存卸载与分块保护，小卡也能安心出片。', chips: ['防爆保护', '小显存'], recommendedVram: 8, tiers: ['low_8_12g', 'unknown'], slots: _pwMakeSlots({ base: { submode: 'standard', non_lockface_submode: 'standard', mp: '0.5' }, sampling: _pwSmpOv('pika6'), loras: { primary: 'auto_pika' }, upscale: { latent: 'off', pixel: 'off', pixel_tile: 512 }, hardware: { vram_policy: 'low_vram', refiner_residency: 'host', metadata_mode: 'sidecar', preload_codecs: 'off' }, bonus: { lockface_mounted: true, lockface: false } }) },
-  { id: 'scene_extend', recipeId: '', targetTask: 'video', category: 'extend', icon: '🎞️', title: '视频无缝续拍（Extend）', desc: '接着已有视频的动作惯性与声音继续往下拍，画幅自动跟随原视频。', chips: ['无缝续拍', '自动画幅'], recommendedVram: 12, tiers: [], variants: ['pika6', 'lightx2v8'], slots: _pwMakeSlots({ base: { submode: 'extend', non_lockface_submode: 'extend', prefer_role: 'fl2va', aspect: 'auto', mp: '0.98', seconds: 5 }, sampling: _pwSmpOv('pika6'), loras: { primary: 'auto_pika' }, upscale: { latent: 'off', pixel: 'relayvsr', pixel_enabled: false }, bonus: { extend: true, lockface_mounted: false, lockface: false } }) },
+  { id: 'scene_native25', recipeId: 'builtin_native25_tea', targetTask: 'video', category: 'original', icon: '🎯', title: '原生 25步原版（TeaCache）', desc: '免加速 LoRA 基准无损画质，默认开启 TeaCache，不开二采与超分。', chips: ['25步原版', 'TeaCache'], recommendedVram: 24, tiers: ['blackwell_32g', 'high_24g'], slots: _pwMakeSlots({ base: { submode: 'standard', prefer_role: 'fl2va' }, sampling: { ..._pwSmpOv('native25'), allow_variants: [] }, loras: { primary: 'none' }, upscale: { latent: 'off', pixel: 'off' } }) },
+  { id: 'scene_czx15', recipeId: 'builtin_czx15', targetTask: 'video', category: 'cinema', icon: '🎬', title: '高清电影模式 · CZX 15步', desc: '招牌 15 步电影渐进流，光影层次拉满，可按需勾选二采/超分。', chips: ['15步精绘', '招牌电影感'], recommendedVram: 24, tiers: ['blackwell_32g', 'high_24g'], slots: _pwMakeSlots({ base: { submode: 'standard', prefer_role: 'fl2va', mp: '0.5', seconds: 15 }, sampling: { ..._pwSmpOv('czx15'), allow_variants: [] }, loras: { primary: 'none' }, upscale: { latent: '3d_conv_v1', latent_enabled: false, pixel: 'relayvsr', pixel_enabled: false } }) },
+  { id: 'scene_pika', recipeId: 'builtin_pika6', targetTask: 'video', category: 'mainstream', icon: '★', title: 'Pika 常用主力', desc: '日常出片最均衡，支持切换 6步 Flex / 8步 HD，二采/超分按需打钩。', chips: ['主力均衡', '可选插件'], recommendedVram: 12, tiers: ['mid_16g', 'high_24g', 'unknown'], variants: ['pika6', 'pika8'], slots: _pwMakeSlots({ base: { submode: 'standard' }, sampling: { ..._pwSmpOv('pika6'), allow_variants: ['pika6', 'pika8'] }, loras: { primary: 'auto_pika' }, upscale: { latent: '3d_conv_v1', latent_enabled: false, pixel: 'relayvsr', pixel_enabled: false } }) },
+  { id: 'scene_lightx2v', recipeId: 'builtin_lightx2v8', targetTask: 'video', category: 'mainstream', icon: '🎥', title: 'LightX2V 常用主力（首尾帧）', desc: '官方首尾帧主力，大动作与运镜过渡更稳，可切换 8步 / 4步档位。', chips: ['首尾帧主力', '高动态'], recommendedVram: 16, tiers: ['blackwell_32g', 'mid_16g'], variants: ['lightx2v8', 'lightx2v4'], slots: _pwMakeSlots({ base: { submode: 'fl2va', prefer_role: 'fl2va' }, sampling: { ..._pwSmpOv('lightx2v8'), allow_variants: ['lightx2v8', 'lightx2v4'] }, loras: { primary: 'auto_lightx2v' }, upscale: { latent: '3d_conv_v1', latent_enabled: false, pixel: 'relayvsr', pixel_enabled: false } }) },
+  { id: 'scene_anyflow', recipeId: 'builtin_anyflow2', targetTask: 'video', category: 'fast', icon: '⚡', title: 'AnyFlow 2.0 快速抽卡', desc: 'NVIDIA 连续轨极速试构图，单文件可切 4/6/8 步，小显卡也能快速验证。', chips: ['快速抽卡', '4/6/8步'], recommendedVram: 8, tiers: ['mid_16g', 'low_8_12g'], variants: ['anyflow4', 'anyflow6', 'anyflow8'], slots: _pwMakeSlots({ base: { submode: 'standard', mp: '0.5' }, sampling: { ..._pwSmpOv('anyflow4'), allow_variants: ['anyflow4', 'anyflow6', 'anyflow8'] }, loras: { primary: 'auto_anyflow2' }, upscale: { latent: 'off', pixel: 'off' } }) },
+  { id: 'scene_pih3', recipeId: 'builtin_pih3_dwd', targetTask: 'video', category: 'fast', icon: '🚀', title: 'pi-H3 1.5 · 4步免解码秒出', desc: '绕过 3D VAE 直接出片，自动锁 INT8 底座 + 单次直出，秒看动作。', chips: ['4步免解码', 'INT8锁定'], recommendedVram: 12, tiers: [], slots: _pwMakeSlots({ base: { submode: 'standard', prefer_role: 'fl2va', dit_quant: 'int8', mp: '0.5' }, sampling: { ..._pwSmpOv('pih3_dwd'), allow_variants: [] }, loras: { primary: 'none' }, upscale: { latent: 'off', pixel: 'off' } }) },
+  { id: 'scene_lowvram', recipeId: '', targetTask: 'video', category: 'fast', icon: '🛡️', title: '8G–12G 小显存稳跑流', desc: '自动开启低显存流式加载、内存卸载与分块保护，小卡也能安心出片。', chips: ['防爆保护', '小显存'], recommendedVram: 8, tiers: ['low_8_12g', 'unknown'], slots: _pwMakeSlots({ base: { submode: 'standard', mp: '0.5' }, sampling: { ..._pwSmpOv('pika6'), allow_variants: [] }, loras: { primary: 'auto_pika' }, upscale: { latent: 'off', pixel: 'off', pixel_tile: 512 }, hardware: { vram_policy: 'low_vram', refiner_residency: 'host', metadata_mode: 'sidecar', preload_codecs: 'off' } }) },
+  { id: 'scene_multiref', recipeId: '', targetTask: 'video', category: 'modes', icon: '👤', title: '多图人物锁脸（Ref2VA）', desc: '必须上传至少 1 张人物参考图，自动锁定 Ref2VA 底座保一致。', chips: ['锁 Ref2VA', '必传参考图'], recommendedVram: 16, tiers: [], variants: ['pika6', 'lightx2v8', 'anyflow6'], slots: _pwMakeSlots({ base: { submode: 'multiref', prefer_role: 'ref2va' }, sampling: { ..._pwSmpOv('pika6'), allow_variants: ['pika6', 'lightx2v8', 'anyflow6'] }, loras: { primary: 'auto_pika' }, upscale: { latent: '3d_conv_v1', latent_enabled: false, pixel: 'relayvsr', pixel_enabled: false } }) },
+  { id: 'scene_extend', recipeId: '', targetTask: 'video', category: 'modes', icon: '🎞️', title: '视频无缝续拍（Extend）', desc: '接着已有视频的动作惯性与声音继续往下拍，画幅自动跟随原视频。', chips: ['无缝续拍', '自动画幅'], recommendedVram: 12, tiers: [], variants: ['pika6', 'lightx2v8'], slots: _pwMakeSlots({ base: { submode: 'extend', prefer_role: 'fl2va', aspect: 'auto', mp: '0.98', seconds: 5 }, sampling: { ..._pwSmpOv('pika6'), allow_variants: ['pika6', 'lightx2v8'] }, loras: { primary: 'auto_pika' }, upscale: { latent: 'off', pixel: 'relayvsr', pixel_enabled: false } }) },
 ];
 
 const _PW_EXTRA_TASK_CARDS = {
@@ -119,13 +121,28 @@ export function pwPluginInfo(slotsObj) {
   const t = s?.base?.target_task || 'video';
   const lm = t !== 'image' && s?.upscale?.latent && s.upscale.latent !== 'off' ? s.upscale.latent : '';
   const pm = s?.upscale?.pixel && s.upscale.pixel !== 'off' ? s.upscale.pixel : '';
-  const lfm = t === 'video' && !!(s?.bonus?.lockface_mounted || s?.bonus?.lockface || s?.base?.submode === 'multiref');
   const latentLabel = lm === 'lms_v01' ? 'LMS v0.1' : (lm === 'taomate_refvsr' ? 'TaoMate 2K' : (lm ? '3D-Conv' : ''));
   const pixelLabel = pm === 'relayvsr-x4' ? 'RelayVSR ×4' : (pm === 'seedvr2-3b' ? 'SeedVR2 3B' : (pm === 'seedvr2-7b' ? 'SeedVR2 7B' : (pm ? 'RelayVSR ×2' : '')));
-  const latentActive = !!lm && s?.upscale?.latent_enabled !== false;
-  const pixelActive = !!pm && s?.upscale?.pixel_enabled !== false;
-  const lockfaceActive = lfm && (s?.bonus?.lockface === true || (s?.bonus?.lockface_mounted !== true && s?.base?.submode === 'multiref'));
-  return { latentMounted: !!lm, latentActive, latentModel: lm, latentLabel, pixelMounted: !!pm, pixelActive, pixelModel: pm, pixelLabel, lockfaceMounted: lfm, lockfaceActive };
+  const avRaw = t === 'video' && Array.isArray(s?.sampling?.allow_variants) ? s.sampling.allow_variants : [];
+  const allowVariants = avRaw.length > 1 ? avRaw.map(id => { const p = _pwSmpById(id); return p ? { id: p.id, pill: p.pill || p.badge, name: p.name } : null; }).filter(Boolean) : [];
+  return {
+    latentMounted: !!lm, latentActive: !!lm && s?.upscale?.latent_enabled !== false, latentModel: lm, latentLabel,
+    pixelMounted: !!pm, pixelActive: !!pm && s?.upscale?.pixel_enabled !== false, pixelModel: pm, pixelLabel,
+    isRefLocked: t === 'video' && s?.base?.submode === 'multiref', allowVariants,
+  };
+}
+
+export function pwApplyVariantToPreset(presetObj, variantId) {
+  if (!presetObj || !variantId) return presetObj;
+  const pr = _pwSmpById(variantId);
+  if (!pr) return presetObj;
+  const slots = _pwMakeSlots(_pwClone(presetObj.slots || {}));
+  const keepAv = Array.isArray(slots.sampling.allow_variants) ? [...slots.sampling.allow_variants] : [];
+  Object.assign(slots.sampling, _pwSmpOv(pr.id), { allow_variants: keepAv });
+  slots.loras.primary = pr.lora; slots.loras.primary_strength = 1.0;
+  _pwEnforceFoolproofing(slots);
+  const compiled = _pwCompileToV2Payload(slots);
+  return { ...presetObj, slots: compiled.slots, params: compiled.params, required_models: compiled.required_models };
 }
 
 function _pwResolveCardSlots(item) {
@@ -138,11 +155,6 @@ function _pwResolveCardSlots(item) {
   }
   if (typeof ov.latentOn === 'boolean' && sl.upscale.latent && sl.upscale.latent !== 'off') sl.upscale.latent_enabled = ov.latentOn;
   if (typeof ov.pixelOn === 'boolean' && sl.upscale.pixel && sl.upscale.pixel !== 'off') sl.upscale.pixel_enabled = ov.pixelOn;
-  if (typeof ov.lockfaceOn === 'boolean' && sl.bonus.lockface_mounted) {
-    sl.bonus.lockface = ov.lockfaceOn;
-    if (ov.lockfaceOn) { sl.base.submode = 'multiref'; sl.base.prefer_role = 'ref2va'; }
-    else { sl.base.submode = sl.base.non_lockface_submode || 'standard'; sl.base.prefer_role = sl.base.submode === 'fl2va' ? 'fl2va' : 'auto_submode'; }
-  }
   return sl;
 }
 
@@ -178,7 +190,7 @@ function _pwCheckSlotMissing(slotKey, customSlots = null) {
     if (t === 'swap' && (s.base.submode === 'viggle_swap' || s.base.submode === 'viggle_edit')) {
       const role = s.base.submode === 'viggle_edit' ? 'remake_edit' : 'remake_swap';
       if (!dits.some(d => d.role === role)) return { pkgId: role === 'remake_edit' ? 'dit_viggle_remake_edit_int4' : 'dit_viggle_remake_swap_int4', label: '未下载 Viggle 底模 · 点此去模型管家补齐' };
-    } else if (pi.lockfaceActive && !dits.some(d => d.role === 'ref2va' || d.role === 'general')) {
+    } else if (pi.isRefLocked && !dits.some(d => d.role === 'ref2va' || d.role === 'general')) {
       return { pkgId: 'dit_ref2va_int4', label: '未检测到 Ref2VA 锁脸底模 · 点此去模型管家补齐' };
     } else if (t !== 'image' && !dits.some(d => d.role !== 'image')) return { pkgId: 'dit_fl2va_int4', label: '未检测到视频主底座 · 点此去模型管家补齐' };
   }
@@ -188,7 +200,7 @@ function _pwCheckSlotMissing(slotKey, customSlots = null) {
   if (slotKey === 'loras') {
     const loras = m.available_loras || [];
     const p = s.loras.primary || 'none';
-    const wantRef = pi.lockfaceActive || s.base.prefer_role === 'ref2va';
+    const wantRef = pi.isRefLocked || s.base.prefer_role === 'ref2va';
     if (p === 'auto_lightx2v' && !loras.some(l => l.filename.toLowerCase().includes('fl2v_turbo_8step') || l.filename.toLowerCase().includes('ref2v_turbo_8step'))) return { pkgId: 'lora_lightx2v_fl2va_8step', label: '未下载 LightX2V 8步 LoRA · 去补齐' };
     if (p === 'auto_lightx2v_4step' && !loras.some(l => l.filename.toLowerCase().includes('4step') && (l.filename.toLowerCase().includes('lightx2v') || l.filename.toLowerCase().includes('turbo')))) return { pkgId: 'lora_lightx2v_fl2va_8step', label: '未下载 LightX2V 4步 LoRA · 去补齐' };
     if (p === 'auto_anyflow2' && !loras.some(l => l.filename.toLowerCase().includes('anyflow'))) return { pkgId: wantRef ? 'lora_anyflow2_ref2va_4step' : 'lora_anyflow2_t2va_4step', label: '未下载 AnyFlow2 LoRA · 去补齐' };
@@ -213,7 +225,7 @@ function _pwCollectRequiredModels(slotsObj) {
   const push = v => { if (v && !req.includes(v)) req.push(v); };
   if (s.base.checkpoint && s.base.checkpoint !== 'auto') push(s.base.checkpoint);
   if (s.sampling.dwd_adapter === 'auto_pih3') push('adapter_pih3_4step_dwd');
-  const loraMap = { auto_lightx2v: 'lora_lightx2v_fl2va_8step', auto_lightx2v_4step: 'lora_lightx2v_fl2va_8step', auto_anyflow2: pi.lockfaceActive ? 'lora_anyflow2_ref2va_4step' : 'lora_anyflow2_t2va_4step', auto_pika: pi.lockfaceActive ? 'lora_pika_ref2va_6step' : 'lora_pika_fl2va_6step', auto_pika_8step: pi.lockfaceActive ? 'lora_pika_ref2va_6step' : 'lora_pika_fl2va_6step' };
+  const loraMap = { auto_lightx2v: 'lora_lightx2v_fl2va_8step', auto_lightx2v_4step: 'lora_lightx2v_fl2va_8step', auto_anyflow2: pi.isRefLocked ? 'lora_anyflow2_ref2va_4step' : 'lora_anyflow2_t2va_4step', auto_pika: pi.isRefLocked ? 'lora_pika_ref2va_6step' : 'lora_pika_fl2va_6step', auto_pika_8step: pi.isRefLocked ? 'lora_pika_ref2va_6step' : 'lora_pika_fl2va_6step' };
   if (s.loras.primary && s.loras.primary !== 'none') push(loraMap[s.loras.primary] || s.loras.primary);
   if (s.loras.secondary) push(s.loras.secondary);
   (s.loras.extra || []).forEach(x => { if (x && x.file) push(x.file); });
@@ -242,7 +254,6 @@ function _pwEnforceFoolproofing(targetSlots = null) {
   if (t === 'image') {
     if (s.upscale.latent && s.upscale.latent !== 'off') { s.upscale.latent = 'off'; s.upscale.latent_enabled = false; notices.push('超清生图模式不需要视频潜空间二采，已自动关闭二采仅保留像素超分。'); }
     if (s.sampling.dwd_adapter) { s.sampling.dwd_adapter = ''; s.sampling.preset = 'image_native'; s.sampling.sampler = 'auto'; s.sampling.steps = 6; }
-    s.bonus.lockface_mounted = false; s.bonus.lockface = false;
   }
   if (t === 'swap' && (s.base.submode === 'viggle_swap' || s.base.submode === 'viggle_edit')) {
     if ((s.loras.primary && s.loras.primary !== 'none') || s.loras.secondary || (s.loras.extra || []).length) { s.loras.primary = 'none'; s.loras.secondary = ''; s.loras.extra = []; notices.push('Viggle Remake 底座自带 6 步架构，不支持外挂视频加速 LoRA，已自动清空槽 ③ 防止冲突。'); }
@@ -251,23 +262,20 @@ function _pwEnforceFoolproofing(targetSlots = null) {
   if (t === 'video' && s.sampling.dwd_adapter === 'auto_pih3') {
     s.base.dit_quant = 'int8'; s.sampling.sampler = 'piflow'; s.sampling.steps = 4; s.sampling.window_mode = 'off';
     s.loras.primary = 'none'; s.loras.secondary = ''; s.loras.extra = [];
-    if (s.bonus.lockface || s.bonus.lockface_mounted) { s.bonus.lockface = false; s.bonus.lockface_mounted = false; if (s.base.submode === 'multiref') s.base.submode = 'standard'; }
-    notices.push('已开启 pi-H3 4步 DWD 免解码秒出：自动锁定 INT8 底座 + 单次直出，并禁用外挂 LoRA 与锁脸插件防止花屏。');
+    if (s.base.submode === 'multiref') { s.base.submode = 'standard'; s.base.prefer_role = 'fl2va'; notices.push('pi-H3 4步 DWD 仅支持 FL2VA 底座，已切回文生/单图模式。'); }
+    else notices.push('已开启 pi-H3 4步 DWD 免解码秒出：自动锁定 INT8 底座 + 单次直出，并禁用外挂 LoRA 防止花屏。');
   }
   if (t === 'video' && s.base.submode === 'extend') {
-    s.bonus.extend = true;
-    if (s.bonus.lockface || s.bonus.lockface_mounted) { s.bonus.lockface = false; s.bonus.lockface_mounted = false; notices.push('视频无缝续拍与多图锁脸暂不同时启用，已自动关闭锁脸插件。'); }
     if (s.upscale.latent && s.upscale.latent !== 'off' && s.upscale.latent_enabled !== false) { s.upscale.latent_enabled = false; notices.push('视频无缝续拍与默认潜空间二采互斥，已自动关闭二采（像素超分仍可用）。'); }
   }
-  if (t === 'video' && (s.bonus.lockface || s.base.submode === 'multiref') && s.sampling.dwd_adapter !== 'auto_pih3' && s.base.submode !== 'extend') {
-    if (s.base.submode !== 'multiref' && !s.base.non_lockface_submode) s.base.non_lockface_submode = s.base.submode || 'standard';
-    s.bonus.lockface_mounted = true; s.bonus.lockface = true; s.base.submode = 'multiref'; s.base.prefer_role = 'ref2va';
+  if (t === 'video' && s.base.submode === 'multiref' && s.sampling.dwd_adapter !== 'auto_pih3') {
+    s.base.prefer_role = 'ref2va';
     const dits = _pwGetStatus()?.models?.available_dit || [];
     const ck = String(s.base.checkpoint || 'auto');
     if (ck !== 'auto') {
       const hit = dits.find(d => d.filename === ck);
       const bad = hit ? !['ref2va', 'general'].includes(hit.role) : /(fl2va|image|viggle|remake)/i.test(ck);
-      if (bad) { s.base.checkpoint = 'auto'; notices.push('已开启多图锁脸插件：底座已锁定为支持 Ref2VA 模式的模型。'); }
+      if (bad) { s.base.checkpoint = 'auto'; notices.push('多图参考 / 锁脸模式已锁定为支持 Ref2VA 的底座模型。'); }
     }
   }
   if (Number(s.sampling.cfg || 1) > 1.0 && s.sampling.window_mode === 'auto' && t !== 'image') {
@@ -285,6 +293,7 @@ function _pwInferCategory(item) {
     const c = String(item.category);
     if (t === 'video' && c === 'recommended') return 'mainstream';
     if (t === 'video' && c === 'special') return 'fast';
+    if (t === 'video' && c === 'extend') return 'modes';
     return c;
   }
   const tags = Array.isArray(item?.scene_tags) ? item.scene_tags.join(' ').toLowerCase() : '';
@@ -301,7 +310,7 @@ function _pwInferCategory(item) {
     if ((p.upscaler && p.upscaler !== 'off') || (sl.upscale?.pixel && sl.upscale.pixel !== 'off')) return 'cinema';
     return 'recommended';
   }
-  if ((p.video_submode || sl.base?.submode) === 'extend' || name.includes('续拍') || name.includes('extend')) return 'extend';
+  if ((p.video_submode || sl.base?.submode) === 'extend' || (p.video_submode || sl.base?.submode) === 'multiref' || name.includes('续拍') || name.includes('extend') || name.includes('锁脸')) return 'modes';
   if ((Number(p.steps || sl.sampling?.steps) >= 20 && (!p.lora || p.lora === 'none')) || sl.sampling?.preset === 'native25' || name.includes('原版') || name.includes('25步')) return 'original';
   if (tags.includes('电影') || tags.includes('15步') || name.includes('电影') || name.includes('czx') || Number(p.steps || sl.sampling?.steps) >= 12 || sl.sampling?.preset === 'czx15') return 'cinema';
   if (p.vram_policy === 'low_vram' || sl.hardware?.vram_policy === 'low_vram' || p.dwd_adapter === 'auto_pih3' || sl.sampling?.dwd_adapter === 'auto_pih3' || tags.includes('小显存') || tags.includes('抽卡') || name.includes('anyflow') || name.includes('pi-h3') || sl.sampling?.preset?.startsWith?.('anyflow') || (Number(p.steps || sl.sampling?.steps) > 0 && Number(p.steps || sl.sampling?.steps) <= 4)) return 'fast';
@@ -327,7 +336,7 @@ function _pwSlotSummary(slotKey, customSlots = null) {
     };
     return {
       main: subMap[t]?.[s.base.submode] || s.base.submode,
-      sub: pwPluginInfo(s).lockfaceActive ? '已锁定 Ref2VA 锁脸底模' : (t === 'swap' && s.base.submode === 'viggle_swap' && s.base.role_input_mode === 'blended_frame' ? '自动锁定第 0 帧' : (s.base.checkpoint && s.base.checkpoint !== 'auto' ? '已指定自定义底模' : '自动匹配最佳模型')),
+      sub: pwPluginInfo(s).isRefLocked ? '已锁定 Ref2VA 锁脸底模' : (t === 'swap' && s.base.submode === 'viggle_swap' && s.base.role_input_mode === 'blended_frame' ? '自动锁定第 0 帧' : (s.base.checkpoint && s.base.checkpoint !== 'auto' ? '已指定自定义底模' : '自动匹配最佳模型')),
       chips: [s.base.aspect === 'auto' ? '自动画幅' : (s.base.aspect || '16:9'), ...(t !== 'image' ? [`${s.base.seconds || 5} 秒`] : [String(s.base.mp || '4mp').toUpperCase()])],
     };
   }
@@ -380,7 +389,7 @@ function _pwCompileToV2Payload(customSlots = null) {
   const pi = pwPluginInfo(s);
   const t = s.base.target_task || 'video';
   const params = {
-    prefer_role: pi.lockfaceActive ? 'ref2va' : (s.base.prefer_role || (s.base.submode === 'multiref' ? 'ref2va' : 'fl2va')),
+    prefer_role: pi.isRefLocked ? 'ref2va' : (s.base.prefer_role || (s.base.submode === 'multiref' ? 'ref2va' : 'fl2va')),
     checkpoint: s.base.checkpoint || 'auto', dit_quant: s.base.dit_quant || 'auto',
     aspect: s.base.aspect || (t === 'image' ? '9:16' : '16:9'),
     lora: s.loras.primary || 'none', lora_strength: Number(s.loras.primary_strength ?? 1.0),
@@ -404,7 +413,7 @@ function _pwCompileToV2Payload(customSlots = null) {
     metadata_mode: s.hardware.metadata_mode || 'embed', preload_codecs: s.hardware.preload_codecs || 'auto',
     controlnet: t === 'image' ? 'off' : (s.bonus.controlnet || 'off'),
   };
-  if (t === 'video') { params.video_submode = pi.lockfaceActive ? 'multiref' : (s.base.submode || 'standard'); params.mp = s.base.mp || '0.98'; params.seconds = Number(s.base.seconds) || 5; }
+  if (t === 'video') { params.video_submode = s.base.submode || 'standard'; params.mp = s.base.mp || '0.98'; params.seconds = Number(s.base.seconds) || 5; }
   else if (t === 'image') { params.image_submode = s.base.submode || 'standard'; params.megapixels = s.base.mp || '4mp'; }
   else {
     params.swap_engine = s.base.submode || 'ref2va'; params.mp = s.base.mp || '0.98';
@@ -434,12 +443,12 @@ function _pwSlotsFromRecipe(recipe) {
   else if (p.lora === 'auto_pika' || p.knots === PIKA_6STEP_KNOTS) preset = 'pika6';
   else if (Number(p.steps) >= 20 && (!p.lora || p.lora === 'none')) preset = 'native25';
   return _pwMakeSlots({
-    base: { target_task: t, submode: sub, non_lockface_submode: sub === 'multiref' ? 'standard' : sub, prefer_role: p.prefer_role || (sub === 'multiref' ? 'ref2va' : 'fl2va'), checkpoint: p.checkpoint || 'auto', dit_quant: p.dit_quant || p.prefer_precision || 'auto', aspect: p.aspect || (t === 'image' ? '9:16' : '16:9'), mp: t === 'image' ? (p.megapixels || '4mp') : (p.mp || '0.98'), seconds: Number(p.seconds) || 5, pins: String(p.pins || ''), keyframe_until: Number(p.keyframe_until ?? 0.9), role_input_mode: p.role_input_mode || (sub === 'viggle_swap' && String(p.pins || '').trim() === '0' ? 'blended_frame' : 'character') },
-    sampling: { preset, sampler: p.sampler || 'auto', steps: Number(p.steps ?? 0), cfg: Number(p.cfg ?? 1.0), shift: p.shift || '', knots: p.knots || '', dwd_adapter: p.dwd_adapter || '', spark_mode: p.spark_mode || 'on', spark_tau: p.spark_tau ?? null, spark_warmup: p.spark_warmup ?? null, spark_min_rows: p.spark_min_rows ?? null, step_cache: p.step_cache || 'off', spectral: p.spectral || 'off', window_mode: p.window_mode || 'auto' },
+    base: { target_task: t, submode: sub, prefer_role: p.prefer_role || (sub === 'multiref' ? 'ref2va' : 'fl2va'), checkpoint: p.checkpoint || 'auto', dit_quant: p.dit_quant || p.prefer_precision || 'auto', aspect: p.aspect || (t === 'image' ? '9:16' : '16:9'), mp: t === 'image' ? (p.megapixels || '4mp') : (p.mp || '0.98'), seconds: Number(p.seconds) || 5, pins: String(p.pins || ''), keyframe_until: Number(p.keyframe_until ?? 0.9), role_input_mode: p.role_input_mode || (sub === 'viggle_swap' && String(p.pins || '').trim() === '0' ? 'blended_frame' : 'character') },
+    sampling: { preset, sampler: p.sampler || 'auto', steps: Number(p.steps ?? 0), cfg: Number(p.cfg ?? 1.0), shift: p.shift || '', knots: p.knots || '', dwd_adapter: p.dwd_adapter || '', spark_mode: p.spark_mode || 'on', spark_tau: p.spark_tau ?? null, spark_warmup: p.spark_warmup ?? null, spark_min_rows: p.spark_min_rows ?? null, step_cache: p.step_cache || 'off', spectral: p.spectral || 'off', window_mode: p.window_mode || 'auto', allow_variants: [] },
     loras: { primary: p.lora || 'none', primary_strength: Number(p.lora_strength ?? 1.0), secondary: p.lora2 || '', secondary_strength: Number(p.lora2_strength ?? 0.8), extra: Array.isArray(p.extra_loras) ? p.extra_loras.map(x => ({ ...x })) : [] },
     upscale: { latent: p.latent_upscaler || 'off', latent_enabled: (p.latent_upscaler || 'off') !== 'off', latent_mode: p.latent_upscaler_mode || 'split', latent_scale: Number(p.latent_upscaler_scale || 2.0), latent_denoise: Number(p.latent_upscaler_denoise ?? 0.45), pixel: p.upscaler || 'off', pixel_enabled: (p.upscaler || 'off') !== 'off', pixel_scale: Number(p.upscaler_scale || 2.0), pixel_detail: Number(p.upscaler_detail ?? 1.0), pixel_color_fix: p.upscaler_color_fix || 'lab', pixel_tile: Number(p.upscaler_tile || 0) },
     hardware: { vram_policy: p.vram_policy || _pwGetStatus()?.config?.vram_policy || 'auto', refiner_residency: p.refiner_residency || 'auto', video_codec: p.video_codec || _pwGetStatus()?.config?.video_codec || 'auto', audio_mode: p.audio_mode || 'generate', metadata_mode: p.metadata_mode || 'embed', preload_codecs: p.preload_codecs || 'auto' },
-    bonus: { controlnet: p.controlnet || 'off', inpaint: sub === 'inpaint', extend: sub === 'extend', lockface_mounted: t === 'video' && sub === 'multiref', lockface: t === 'video' && sub === 'multiref' },
+    bonus: { controlnet: p.controlnet || 'off', inpaint: sub === 'inpaint' },
   });
 }
 
@@ -537,7 +546,7 @@ function _pwEnsureGlobalModals() {
     <div class="pw-sec-hd"><span class="pw-sec-title" id="pwSaveModalTitle" style="font-size:15px;">💾 保存到配置中心（通用协议 v2）</span><button type="button" class="btn btn-sm" onclick="pwCloseSaveModal()">关闭</button></div>
     ${_pwField('配置名称', '<input type="text" id="pwSaveName" placeholder="例如：我的 5090 电影 15步+超分" />')}
     ${_pwField('备注说明（方便以后回看或分享）', '<input type="text" id="pwSaveDesc" placeholder="例如：适合夜景人物特写，15步光影稳" />')}
-    <div class="pw-knobs-grid">${_pwField('分类归属', '<select id="pwSaveCat"><option value="original">🎯 原版配置</option><option value="cinema">🎬 高清电影模式</option><option value="mainstream">★ 常用主力</option><option value="fast">⚡ 快速抽卡验证</option><option value="extend">🎞️ 视频续拍</option></select>')}${_pwField('创作者署名（可选）', '<input type="text" id="pwSaveAuthor" placeholder="例如：你的昵称 / UP主名" />')}</div>
+    <div class="pw-knobs-grid">${_pwField('分类归属', '<select id="pwSaveCat"><option value="original">🎯 原版配置</option><option value="cinema">🎬 高清电影模式</option><option value="mainstream">★ 常用主力</option><option value="fast">⚡ 快速抽卡验证</option><option value="modes">🎞️ 专场模式</option></select>')}${_pwField('创作者署名（可选）', '<input type="text" id="pwSaveAuthor" placeholder="例如：你的昵称 / UP主名" />')}</div>
     ${_pwField('场景标签（可选，逗号分隔）', '<input type="text" id="pwSaveTags" placeholder="电影感, 15步渐进" />')}
     <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;margin-top:4px;"><button type="button" class="btn" onclick="pwExportCurrentJson()">📤 顺手导出 .tela-preset.json</button><div style="display:flex;gap:8px;"><button type="button" class="btn" onclick="pwCloseSaveModal()">取消</button><button type="button" class="btn btn-blue" onclick="pwConfirmSavePreset()">确认保存</button></div></div>
   </div></div>
@@ -785,16 +794,16 @@ function _pwRenderPartsBin() {
   if (sel === 'base') {
     const pi = pwPluginInfo(s);
     const modeCards = t === 'video'
-      ? [['standard', '文生 / 单图生视频', '输入描述或单张图片快速出片，省心通用。', '通用'], ['fl2va', '首尾帧控制', '传首尾帧控制起止画面，动作与运镜过渡更稳。', '主力'], ['extend', '视频无缝续拍 (Extend)', '接续已有视频的动作与声音往下拍，画幅自动跟随原视频。', '续拍'], ['lockface', '👤 多图锁脸插件 (Ref2VA)', '挂载后启用强制上传人物图，并自动锁定支持 Ref2VA 的底座。', '插件']]
+      ? [['standard', '文生 / 单图生视频', '输入描述或单张图片快速出片，省心通用。', '通用'], ['fl2va', '首尾帧控制', '传首尾帧控制起止画面，动作与运镜过渡更稳。', '首尾帧'], ['multiref', '多图参考 / 锁脸', '必须上传人物/角色参考图，底座自动锁定 Ref2VA 模型。', '锁 Ref2VA'], ['extend', '视频无缝续拍', '上传前续视频无缝接续动作与声音，画幅自动跟随原视频。', '续拍']]
       : (t === 'image'
         ? [['standard', '原生超清生图', '6 步原生出 2K–5K 大图，细节与中文排版俱佳。', '推荐'], ['inpaint', '局部重绘修图', '涂抹遮罩定点替换物体、服装或修脸修手。', '修图']]
         : [['viggle_blend', 'Viggle 首帧融图换人（推荐）', '上传融进原视频首帧的融图，自动锁第 0 帧，换脸光影最稳。', '推荐'], ['viggle_swap', 'Viggle 自由换人', '直接传角色照片即可，大幅度舞蹈跑跳动作贴合极稳。', '6步'], ['ref2va', 'Ref2VA 高清直换', '直接传角色照，五官还原度高，适合高清特写。', '高清'], ['viggle_edit', 'Viggle 视频编辑', '用文字 + 参考图直接改服装、场景与元素。', '编辑']]);
-    const filteredDits = t === 'image' ? dits.filter(d => d.role !== 'remake_swap' && d.role !== 'remake_edit') : (t === 'swap' ? dits.filter(d => d.role !== 'image') : (pi.lockfaceActive ? dits.filter(d => d.role === 'ref2va' || d.role === 'general') : dits.filter(d => d.role !== 'image' && d.role !== 'remake_swap' && d.role !== 'remake_edit')));
+    const filteredDits = t === 'image' ? dits.filter(d => d.role !== 'remake_swap' && d.role !== 'remake_edit') : (t === 'swap' ? dits.filter(d => d.role !== 'image') : (pi.isRefLocked ? dits.filter(d => d.role === 'ref2va' || d.role === 'general') : dits.filter(d => d.role !== 'image' && d.role !== 'remake_swap' && d.role !== 'remake_edit')));
     const mpPairs = t === 'image' ? ['1mp', '2mp', '4mp', '6mp', '8mp', '12mp', '16mp'].map(v => [v, v.toUpperCase()]) : [['0.4', '0.4MP 极速'], ['0.5', '0.5MP 省显存'], ['0.7', '0.7MP 均衡'], ['0.98', '0.98MP 高清'], ['1.5', '1.5MP 超清'], ['2.0', '2.0MP 旗舰']];
-    const isCurMode = val => val === 'lockface' ? pi.lockfaceActive : (val === 'viggle_blend' ? (s.base.submode === 'viggle_swap' && s.base.role_input_mode === 'blended_frame') : (val === 'viggle_swap' ? (s.base.submode === 'viggle_swap' && s.base.role_input_mode !== 'blended_frame') : s.base.submode === val));
-    const lockNote = pi.lockfaceActive ? '<div class="pw-ref-lock-badge">🔒 多图锁脸已开启：底座已锁定为支持 Ref2VA 模式的模型</div>' : '';
+    const isCurMode = val => val === 'viggle_blend' ? (s.base.submode === 'viggle_swap' && s.base.role_input_mode === 'blended_frame') : (val === 'viggle_swap' ? (s.base.submode === 'viggle_swap' && s.base.role_input_mode !== 'blended_frame') : s.base.submode === val);
+    const lockNote = pi.isRefLocked ? '<div class="pw-ref-lock-badge">🔒 多图参考 / 锁脸模式：底座已锁定为支持 Ref2VA 的模型</div>' : '';
     const advInner = `${lockNote}<div class="pw-knobs-grid">
-      ${_pwField('DiT 主模型权重', `<select onchange="pwUpdateField('base','checkpoint',this.value)"><option value="auto"${s.base.checkpoint === 'auto' ? ' selected' : ''}>${pi.lockfaceActive ? '自动选择支持 Ref2VA 的底座' : '自动选择最佳已装底座'}</option>${filteredDits.map(d => `<option value="${esc(d.filename)}"${s.base.checkpoint === d.filename ? ' selected' : ''} data-i18n-skip>${esc(d.filename)} (${esc(String(d.precision || '').toUpperCase())})</option>`).join('')}</select>`)}
+      ${_pwField('DiT 主模型权重', `<select onchange="pwUpdateField('base','checkpoint',this.value)"><option value="auto"${s.base.checkpoint === 'auto' ? ' selected' : ''}>${pi.isRefLocked ? '自动选择支持 Ref2VA 的底座' : '自动选择最佳已装底座'}</option>${filteredDits.map(d => `<option value="${esc(d.filename)}"${s.base.checkpoint === d.filename ? ' selected' : ''} data-i18n-skip>${esc(d.filename)} (${esc(String(d.precision || '').toUpperCase())})</option>`).join('')}</select>`)}
       ${_pwField('量化精度', `<select onchange="pwUpdateField('base','dit_quant',this.value)">${_pwOpts([['auto', '自动'], ['nvfp4', 'NVFP4 (50系满血)'], ['w4a8', 'W4A8 / INT4 (省显存)'], ['int8', 'INT8 (高兼容)'], ['bf16', 'BF16 原精度']], s.base.dit_quant)}</select>`)}
       ${_pwField('画幅比例', `<select onchange="pwUpdateField('base','aspect',this.value)">${_pwOpts(['auto', '16:9', '9:16', '21:9', '4:3', '3:4', '1:1'].map(a => [a, a === 'auto' ? '自动匹配原视频' : a]), s.base.aspect)}</select>`)}
       ${_pwField('基础清晰度', `<select onchange="pwUpdateField('base','mp',this.value)">${_pwOpts(mpPairs, String(s.base.mp).toLowerCase())}</select>`)}
@@ -820,7 +829,10 @@ function _pwRenderPartsBin() {
       ${_pwField('频谱增强 Spectral', `<select onchange="pwUpdateField('sampling','spectral',this.value)">${_pwOpts([['off', '关闭 (默认)'], ['on', '开启'], ['speed', '极速模式']], s.sampling.spectral)}</select>`)}
       ${_pwField('自定义 Sigma 曲线', `<input type="text" class="mono" value="${esc(s.sampling.knots || '')}" placeholder="留空自动，或粘贴逗号曲线" onchange="pwUpdateField('sampling','knots',this.value)" />`)}
     </div>`;
-    return `<div class="pw-parts-grid">${_PW_SAMPLING_PRESETS.map(pr => {
+    const fam = _pwVariantFamilyFor(s.sampling.preset);
+    const avOn = (s.sampling.allow_variants || []).length > 1;
+    const varOptRow = (fam.length > 1 || avOn) ? `<div class="pw-up-opt-row"><label class="pw-plug-chk${avOn ? ' is-on' : ''}"><input type="checkbox"${avOn ? ' checked' : ''} onchange="pwToggleAllowVariants(this.checked)" /><span>允许小白在新手模式切换步数档位（取消勾选则完全定死当前步数）</span></label></div>` : '';
+    return `${varOptRow}<div class="pw-parts-grid">${_PW_SAMPLING_PRESETS.map(pr => {
       const on = s.sampling.preset === pr.id;
       return `<div class="pw-part-card ${on ? 'is-mounted' : ''}" draggable="true" ondragstart="pwOnPartDragStart(event,'sampling','${esc(pr.id)}')" onclick="pwMountPart('sampling','${esc(pr.id)}')"><div class="pw-part-hd"><span class="pw-part-name">${esc(pr.name)}</span><span class="pw-part-pill">${on ? '✓ 已选中' : esc(pr.badge)}</span></div><div class="pw-part-desc">${esc(pr.sub)}</div></div>`;
     }).join('')}</div>${_pwAdvWrap('sampling', adv)}`;
@@ -932,15 +944,16 @@ function _pwRenderConfigCard(item, isSaved, gpu, defId, showTaskTag) {
   const name = isSaved ? item.name : item.title;
   const healthShort = health.status === 'ok' ? '🟢 可直接用' : (health.status === 'missing' ? `🟠 缺 ${health.missingCount} 个模型` : (health.status === 'over' ? '🔴 显存不足' : '🟡 显存偏紧'));
   const stepBrief = t === 'image' ? `${Number(slots.sampling.steps) || 6}步生图` : (slots.base.submode === 'viggle_swap' && slots.base.role_input_mode === 'blended_frame' ? '首帧融图 · 自动锁0帧' : (slots.sampling.preset === 'czx15' ? '15步电影质感' : (slots.sampling.knots ? `${Math.max(1, slots.sampling.knots.split(',').length - 1)}步` : `${slots.sampling.steps || 6}步`)));
+  const modeTag = t === 'video' ? ({ standard: '文生/单图', fl2va: '首尾帧', multiref: '多图锁脸·Ref2VA', extend: '无缝续拍' }[slots.base.submode] || '') : '';
   const varHtml = !isSaved && Array.isArray(item.variants) && item.variants.length ? `<div class="pw-card-variants">${item.variants.map(vid => { const vp = _pwSmpById(vid); return vp ? `<button type="button" class="pw-var-pill ${slots.sampling.preset === vid ? 'active' : ''}" onclick="event.stopPropagation();pwPickCardVariant('${esc(item.id)}','${esc(vid)}')">${esc(vp.pill || vp.badge)}</button>` : ''; }).join('')}</div>` : '';
   const plugChips = !isSaved
-    ? [['latent', pi.latentMounted, pi.latentActive, '二采'], ['pixel', pi.pixelMounted, pi.pixelActive, '超分'], ['lockface', pi.lockfaceMounted, pi.lockfaceActive, '多图锁脸']].filter(x => x[1]).map(([k, , on, lbl]) => `<label class="pw-plug-chk${on ? ' is-on' : ''}" onclick="event.stopPropagation()"><input type="checkbox"${on ? ' checked' : ''} onchange="pwToggleCardPlugin('${esc(item.id)}','${k}')" /><span>${lbl}</span></label>`)
-    : [[pi.latentMounted, '已挂二采'], [pi.pixelMounted, '已挂超分'], [pi.lockfaceMounted, '已挂锁脸']].filter(x => x[0]).map(([, lbl]) => `<span class="pw-plug-badge">${lbl}</span>`);
+    ? [['latent', pi.latentMounted, pi.latentActive, '二采'], ['pixel', pi.pixelMounted, pi.pixelActive, '超分']].filter(x => x[1]).map(([k, , on, lbl]) => `<label class="pw-plug-chk${on ? ' is-on' : ''}" onclick="event.stopPropagation()"><input type="checkbox"${on ? ' checked' : ''} onchange="pwToggleCardPlugin('${esc(item.id)}','${k}')" /><span>${lbl}</span></label>`)
+    : [[pi.latentMounted, '已挂二采'], [pi.pixelMounted, '已挂超分'], [pi.allowVariants.length > 1, '可选步数']].filter(x => x[0]).map(([, lbl]) => `<span class="pw-plug-badge">${lbl}</span>`);
   return `<article class="pw-cfg-card ${isDef ? 'is-default' : ''}">
     <div class="pw-cfg-top"><div class="pw-cfg-title" title="${esc(name)}">${isDef ? '★ ' : ''}${esc(name)}</div><span class="pw-health-pill ${health.cls}">${esc(healthShort)}</span></div>
     <div class="pw-cfg-desc">${showTaskTag ? `<span class="pw-task-inline">${tMeta.icon} ${esc(tMeta.title)}</span> ` : ''}${esc(item.desc || '全链路配置方案')}</div>
     ${varHtml}${plugChips.length ? `<div class="pw-card-plugins">${plugChips.join('')}</div>` : ''}
-    <div class="pw-cfg-spec">${esc(stepBrief)} · ${esc(health.finalSize)} · ${esc(health.eta)}</div>
+    <div class="pw-cfg-spec">${modeTag ? `${esc(modeTag)} · ` : ''}${esc(stepBrief)} · ${esc(health.finalSize)} · ${esc(health.eta)}</div>
     ${health.missing ? `<button type="button" class="pw-cfg-miss" onclick="openModelsHighlight('${esc(health.missing.pkgId || '')}')">⚠ ${esc(_pwShortMissLabel(health.missing))} · 点此补装</button>` : ''}
     <div class="pw-cfg-foot"><button type="button" class="btn btn-sm btn-blue pw-cfg-use" onclick="pwUsePresetFromList('${kind}','${esc(item.id)}')">▶ 使用</button><button type="button" class="btn btn-sm pw-cfg-edit" onclick="pwEditPresetFromList('${kind}','${esc(item.id)}')">编辑</button><details class="pw-more-menu"><summary title="更多操作" aria-label="更多操作">···</summary><div class="pw-more-pop">${isSaved ? `<button type="button" onclick="pwToggleDefaultRecipe('${esc(item.id)}')">${isDef ? '取消启动默认' : '设为启动默认'}</button>` : ''}<button type="button" onclick="pwDuplicatePreset('${kind}','${esc(item.id)}')">${isSaved ? '复制配置' : '复制一份另存'}</button><button type="button" onclick="pwExportRecipeById('${esc(item.id)}')">导出分享文件</button>${isSaved ? `<button type="button" class="danger" onclick="pwDeleteSavedRecipe('${esc(item.id)}')">删除配置</button>` : ''}</div></details></div>
   </article>`;
@@ -971,7 +984,7 @@ function _pwRenderEditorView() {
   const t = s.base.target_task || 'video';
   const tMeta = _pwTaskMeta(t);
   const selMeta = _PW_SLOTS_META.find(m => m.key === _pwState.selectedSlot) || _PW_SLOTS_META[0];
-  const bonusCnt = (s.bonus.lockface ? 1 : 0) + (s.bonus.controlnet && s.bonus.controlnet !== 'off' ? 1 : 0) + (s.bonus.refmod ? 1 : 0) + (s.bonus.inpaint ? 1 : 0) + (s.bonus.extend ? 1 : 0);
+  const bonusCnt = (s.bonus.controlnet && s.bonus.controlnet !== 'off' ? 1 : 0) + (s.bonus.refmod ? 1 : 0) + (s.bonus.inpaint ? 1 : 0);
   const isNew = _pwState.editorMode === 'new';
   const isEditSaved = _pwState.editorMode === 'edit_saved';
   const modeBadge = isEditSaved ? '编辑我的配置' : (isNew ? '新建配置' : '官方预设 · 可另存');
@@ -1031,11 +1044,9 @@ function _pwRenderEditorView() {
         }).join('')}</div>
       </div>
       ${_pwState.bonusOpen ? `<div class="pw-bonus-drawer">
-        ${t === 'video' ? `<div class="pw-bonus-card ${s.bonus.lockface ? 'is-on' : ''}" onclick="pwToggleBonus('lockface')"><div class="pw-bonus-card-hd"><span>👤 多图锁脸插件 (Ref2VA)</span><span>${s.bonus.lockface ? '✓ 已开启' : (s.bonus.lockface_mounted ? '已挂载' : '未挂')}</span></div><div class="pw-bonus-card-desc">启用后强制上传至少 1 张人物参考图，底座自动锁定支持 Ref2VA 的模型。</div></div>` : ''}
         <div class="pw-bonus-card ${s.bonus.controlnet && s.bonus.controlnet !== 'off' ? 'is-on' : ''}" onclick="pwToggleBonus('controlnet')"><div class="pw-bonus-card-hd"><span>🦴 ControlNet 骨骼/深度控动作</span><span>${s.bonus.controlnet && s.bonus.controlnet !== 'off' ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">挂上 Fun ControlNet-Union v2，用深度图或骨骼动画精准锁定动作构图。</div></div>
         <div class="pw-bonus-card ${s.bonus.refmod ? 'is-on' : ''}" onclick="pwToggleBonus('refmod')"><div class="pw-bonus-card-hd"><span>🎭 RefMod 参考图修饰</span><span>${s.bonus.refmod ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">启用固定角色/物体修饰锚点，让多镜头主体长相与道具高度一致。</div></div>
         <div class="pw-bonus-card ${s.bonus.inpaint ? 'is-on' : ''}" onclick="pwToggleBonus('inpaint')"><div class="pw-bonus-card-hd"><span>🖌️ 局部重绘 / 视频换人</span><span>${s.bonus.inpaint ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">一键切入遮罩局部重绘模式，定点修改画面人物服装或瑕疵区域。</div></div>
-        <div class="pw-bonus-card ${s.bonus.extend ? 'is-on' : ''}" onclick="pwToggleBonus('extend')"><div class="pw-bonus-card-hd"><span>🎞️ 视频无缝续拍 (Extend)</span><span>${s.bonus.extend ? '✓ 已挂载' : '未挂'}</span></div><div class="pw-bonus-card-desc">接续已有视频动作与声音无缝延展剧情，把短镜头接成长故事片段。</div></div>
       </div>` : ''}
     </section>
 
@@ -1148,7 +1159,6 @@ export function pwToggleCardPlugin(cardId, key) {
   const ov = { ...(_pwState.cardOverrides[cardId] || {}) };
   if (key === 'latent') ov.latentOn = !cur.latentActive;
   else if (key === 'pixel') ov.pixelOn = !cur.pixelActive;
-  else if (key === 'lockface') ov.lockfaceOn = !cur.lockfaceActive;
   _pwState.cardOverrides[cardId] = ov;
   renderPresetWorkshop();
 }
@@ -1242,7 +1252,7 @@ export function pwSetTargetTask(nextTask) {
   s.base.target_task = nextTask;
   if (nextTask === 'image') { s.base.submode = 'standard'; s.base.prefer_role = 'image'; s.base.aspect = '9:16'; s.base.mp = '4mp'; s.sampling.preset = 'image_native'; s.sampling.steps = 6; s.sampling.sampler = 'auto'; s.sampling.knots = ''; s.sampling.shift = ''; s.loras.primary = 'none'; s.hardware.audio_mode = 'none'; }
   else if (nextTask === 'swap') { s.base.submode = 'ref2va'; s.base.prefer_role = 'ref2va'; s.base.aspect = 'auto'; s.base.mp = '0.98'; s.hardware.audio_mode = 'generate'; }
-  else { s.base.submode = 'standard'; s.base.non_lockface_submode = 'standard'; s.base.prefer_role = 'auto_submode'; s.base.aspect = '16:9'; s.base.mp = '0.98'; s.hardware.audio_mode = 'generate'; }
+  else { s.base.submode = 'standard'; s.base.prefer_role = 'auto_submode'; s.base.aspect = '16:9'; s.base.mp = '0.98'; s.hardware.audio_mode = 'generate'; }
   _pwState.selectedSlot = 'base'; _pwState.activeSceneId = ''; _pwState.activeSavedId = '';
   renderPresetWorkshop(); _pwScheduleLiveHudPreview(true);
 }
@@ -1251,19 +1261,23 @@ export function pwMountPart(slotKey, value) {
   const s = _pwState.slots;
   _pwState.activeSceneId = ''; _pwState.activeSavedId = '';
   if (slotKey === 'base') {
-    if (value === 'lockface') { pwToggleBonus('lockface'); return; }
     if (value === 'viggle_blend') { s.base.submode = 'viggle_swap'; s.base.prefer_role = 'viggle_swap'; s.base.role_input_mode = 'blended_frame'; s.base.pins = '0'; s.base.keyframe_until = 0.9; s.loras.primary = 'none'; }
     else if (value === 'viggle_swap') { s.base.submode = 'viggle_swap'; s.base.prefer_role = 'viggle_swap'; s.base.role_input_mode = 'character'; s.base.pins = ''; s.loras.primary = 'none'; }
     else {
-      s.base.submode = value; s.base.non_lockface_submode = value === 'multiref' ? 'standard' : value;
-      if (value !== 'multiref') { s.bonus.lockface = false; if (value === 'extend') { s.bonus.lockface_mounted = false; s.base.aspect = 'auto'; } }
+      s.base.submode = value;
+      if (value === 'extend') s.base.aspect = 'auto';
+      else if (s.base.target_task === 'video' && s.base.aspect === 'auto') s.base.aspect = '16:9';
       s.base.prefer_role = value === 'multiref' ? 'ref2va' : (value === 'fl2va' ? 'fl2va' : 'auto_submode');
       if (s.base.target_task === 'swap') { s.base.role_input_mode = 'character'; s.base.pins = ''; }
     }
-    s.bonus.inpaint = value === 'inpaint'; s.bonus.extend = value === 'extend';
+    s.bonus.inpaint = value === 'inpaint';
   } else if (slotKey === 'sampling') {
     const pr = _pwSmpById(value);
-    if (pr) { Object.assign(s.sampling, _pwSmpOv(pr.id)); s.loras.primary = pr.lora; s.loras.primary_strength = 1.0; }
+    if (pr) {
+      const keepAv = (s.sampling.allow_variants || []).length > 1 ? _pwVariantFamilyFor(pr.id) : [];
+      Object.assign(s.sampling, _pwSmpOv(pr.id), { allow_variants: keepAv });
+      s.loras.primary = pr.lora; s.loras.primary_strength = 1.0;
+    }
   } else if (slotKey === 'loras') {
     s.loras.primary = value;
     if (value === 'none') { s.loras.secondary = ''; s.loras.extra = []; }
@@ -1301,19 +1315,19 @@ export function pwUpdateExtraLora(idx, field, val) { const it = _pwState.slots.l
 export function pwRemoveExtraLora(idx) { _pwState.slots.loras.extra?.splice?.(idx, 1); renderPresetWorkshop(); _pwScheduleLiveHudPreview(); }
 export function pwToggleBonusDock() { _pwState.bonusOpen = !_pwState.bonusOpen; renderPresetWorkshop(); }
 
+export function pwToggleAllowVariants(enabled) {
+  const s = _pwState.slots;
+  const fam = _pwVariantFamilyFor(s.sampling.preset);
+  s.sampling.allow_variants = enabled ? (fam.length > 1 ? fam : ['pika6', 'lightx2v8']) : [];
+  _pwState.activeSceneId = '';
+  renderPresetWorkshop();
+}
+
 export function pwToggleBonus(kind) {
   const s = _pwState.slots;
-  if (kind === 'lockface') {
-    if (s.sampling.dwd_adapter === 'auto_pih3') return toast('pi-H3 4步 DWD 免解码不支持多图锁脸');
-    if (s.base.submode === 'extend') return toast('视频无缝续拍暂不同时开启多图锁脸');
-    const next = !s.bonus.lockface;
-    s.bonus.lockface = next; s.bonus.lockface_mounted = true;
-    if (next) { if (s.base.submode !== 'multiref') s.base.non_lockface_submode = s.base.submode || 'standard'; s.base.submode = 'multiref'; s.base.prefer_role = 'ref2va'; }
-    else { s.base.submode = s.base.non_lockface_submode || 'standard'; s.base.prefer_role = s.base.submode === 'fl2va' ? 'fl2va' : 'auto_submode'; }
-  } else if (kind === 'controlnet') s.bonus.controlnet = s.bonus.controlnet && s.bonus.controlnet !== 'off' ? 'off' : 'auto';
+  if (kind === 'controlnet') s.bonus.controlnet = s.bonus.controlnet && s.bonus.controlnet !== 'off' ? 'off' : 'auto';
   else if (kind === 'refmod') s.bonus.refmod = !s.bonus.refmod;
-  else if (kind === 'inpaint') { s.bonus.inpaint = !s.bonus.inpaint; if (s.bonus.inpaint) { s.bonus.extend = false; s.base.submode = 'inpaint'; } else if (s.base.submode === 'inpaint') s.base.submode = 'standard'; }
-  else if (kind === 'extend') { s.base.target_task = 'video'; s.bonus.extend = !s.bonus.extend; if (s.bonus.extend) { s.bonus.inpaint = false; s.bonus.lockface = false; s.bonus.lockface_mounted = false; s.base.submode = 'extend'; s.base.aspect = 'auto'; } else if (s.base.submode === 'extend') s.base.submode = 'fl2va'; }
+  else if (kind === 'inpaint') { s.bonus.inpaint = !s.bonus.inpaint; if (s.bonus.inpaint) s.base.submode = 'inpaint'; else if (s.base.submode === 'inpaint') s.base.submode = 'standard'; }
   renderPresetWorkshop(); _pwScheduleLiveHudPreview();
 }
 
@@ -1603,7 +1617,7 @@ export async function pwApplyAndGo() {
       author: activeSaved?.author || '',
       ...compiled,
     };
-    state[targetTask].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive, lockface: pi.lockfaceActive };
+    state[targetTask].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive };
     if (keepBeginner) invokeAction('bwOnWorkshopApplied', targetTask);
   }
 
@@ -1624,7 +1638,7 @@ export async function pwApplyAndGo() {
     else syncVidField('seconds', Number(s.base.seconds || 5));
     _pwSetDomVal('pvDwd', s.sampling.dwd_adapter || ''); refreshCompatibilitySelects();
     const loras = _pwGetStatus()?.models?.available_loras || [];
-    const wantRef = pi.lockfaceActive || s.base.prefer_role === 'ref2va';
+    const wantRef = pi.isRefLocked || s.base.prefer_role === 'ref2va';
     const pickL = pred => (wantRef ? loras.find(l => l.role === 'ref2va' && pred(String(l.filename || '').toLowerCase())) : null)?.filename || loras.find(l => pred(String(l.filename || '').toLowerCase()))?.filename || '';
     const rMap = { auto_lightx2v: () => (wantRef ? pickL(f => f.includes('ref2v_turbo_8step')) : '') || pickL(f => f.includes('fl2v_turbo_8step')), auto_lightx2v_4step: () => pickL(f => f.includes('4step') && (f.includes('lightx2v') || f.includes('turbo'))) || pickL(f => f.includes('fl2v_turbo_8step')), auto_anyflow2: () => pickL(f => f.includes('anyflow')), auto_pika_8step: () => pickL(f => f.includes('pika') && f.includes('8step')) || pickL(f => f.includes('pika')), auto_pika: () => pickL(f => f.includes('pika') && !f.includes('8step')) || pickL(f => f.includes('pika')) };
     const chosenLora = rMap[s.loras.primary] ? (rMap[s.loras.primary]() || 'none') : (s.loras.primary || 'none');
@@ -1747,7 +1761,7 @@ registerActions({
   pwSyncProPresetBars, pwApplyPresetToPro,
   pwEditPresetFromList, pwDuplicatePreset, pwUsePresetFromList, pwPickCardVariant, pwToggleCardPlugin, pwSetEditorTitle, pwQuickSaveFromEditor, pwAutoTuneForGpu,
   pwSetTargetTask, pwMountPart, pwEjectSlot, pwUpdateField,
-  pwAddExtraLora, pwUpdateExtraLora, pwRemoveExtraLora, pwToggleBonusDock, pwToggleBonus,
+  pwAddExtraLora, pwUpdateExtraLora, pwRemoveExtraLora, pwToggleBonusDock, pwToggleBonus, pwToggleAllowVariants,
   pwOnPartDragStart, pwOnSlotDragOver, pwOnSlotDragLeave, pwOnSlotDrop, pwApplyPreviewFix,
   pwOpenProCaptureModal, pwOpenSaveModal, pwCloseSaveModal, pwConfirmSavePreset,
   pwOpenUniversalImporter, pwCloseImportModal, pwOnModalImportDragOver, pwOnModalImportDragLeave, pwOnModalImportDrop,
