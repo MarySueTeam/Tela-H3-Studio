@@ -21,26 +21,23 @@ import requests
 
 from studio.core.context import app_attr
 
-LOCAL_AGENT_IDS: tuple[str, ...] = (
-    "auto",
-    "claude",
-    "codex",
-    "gemini",
-    "opencode",
-    "openclaw",
-    "ollama",
-    "lmstudio",
-)
 _DISCOVERY_PRIORITY: tuple[str, ...] = (
-    "claude",
-    "codex",
+    "antigravity",
+    "zcode",
+    "workbuddy",
+    "dsh",
     "gemini",
+    "qwen",
     "opencode",
     "ollama",
     "lmstudio",
+    "claude",
+    "codex",
     "openclaw",
 )
+LOCAL_AGENT_IDS: tuple[str, ...] = ("auto", *_DISCOVERY_PRIORITY)
 _VISION_HINT_RE = re.compile(r"(vl|llava|vision|minicpm|gemma3|pixtral|qwen2\.5-vl|qwen3-vl|moondream)", re.I)
+_VER_TOKEN_RE = re.compile(r"(?:^|\s)v?(\d+\.\d+(?:\.\d+)?(?:-[a-zA-Z0-9.-]+)?)\b")
 _DATA_URI_RE = re.compile(r"^data:(image/[a-zA-Z0-9.+-]+);base64,(.+)$", re.S)
 _MIME_EXT_MAP = {
     "image/jpeg": "jpg",
@@ -55,33 +52,93 @@ _LOCAL_AGENT_CACHE: tuple[float, dict[str, Any]] | None = None
 _LOCAL_AGENT_CACHE_TTL = 30.0
 
 _CLI_SPECS: dict[str, dict[str, Any]] = {
-    "claude": {
-        "name": "Claude Code",
+    "antigravity": {
+        "name": "Antigravity (agy)",
         "kind": "cli",
-        "cmd": "claude",
-        "models": ["sonnet", "opus", "haiku"],
+        "cmds": ("agy",),
+        "extra_paths": (
+            "{LOCALAPPDATA}/agy/bin/agy.exe",
+            "{HOME}/.local/bin/agy.exe",
+        ),
+        "desktop_hints": ("{LOCALAPPDATA}/Programs/antigravity/Antigravity.exe",),
+        "models": ["gemini-4-hydrogen", "gemini-4-carbon", "gemini-4-neon"],
         "supports_vision": True,
     },
-    "codex": {
-        "name": "OpenAI Codex CLI",
+    "zcode": {
+        "name": "ZCode",
         "kind": "cli",
-        "cmd": "codex",
-        "models": ["gpt-5.4", "gpt-5.3-codex", "o4-mini"],
+        "cmds": ("zcode",),
+        "extra_paths": (
+            "{APPDATA}/npm/zcode.cmd",
+            "{LOCALAPPDATA}/Programs/ZCode/resources/bin/zcode.cmd",
+        ),
+        "desktop_hints": ("{LOCALAPPDATA}/Programs/ZCode/ZCode.exe",),
+        "models": ["glm-5", "glm-4.7", "glm-4.5v"],
         "supports_vision": True,
+    },
+    "workbuddy": {
+        "name": "WorkBuddy / CodeBuddy",
+        "kind": "cli",
+        "cmds": ("codebuddy", "workbuddy"),
+        "extra_paths": (
+            "{APPDATA}/npm/codebuddy.cmd",
+            "{APPDATA}/npm/workbuddy.cmd",
+        ),
+        "desktop_hints": (
+            "{LOCALAPPDATA}/Programs/WorkBuddy/WorkBuddy.exe",
+            "{HOME}/.workbuddy/models.json",
+        ),
+        "models": [],
+        "supports_vision": True,
+    },
+    "dsh": {
+        "name": "DeepSeek Harness",
+        "kind": "cli",
+        "cmds": ("dsh",),
+        "extra_paths": (
+            "{LOCALAPPDATA}/Programs/DeepSeek Harness/resources/runtime/cli/bin/dsh.cmd",
+            "{APPDATA}/npm/dsh.cmd",
+        ),
+        "desktop_hints": ("{LOCALAPPDATA}/Programs/DeepSeek Harness/DeepSeek Harness.exe",),
+        "models": [],
+        "supports_vision": False,
     },
     "gemini": {
         "name": "Gemini CLI",
         "kind": "cli",
-        "cmd": "gemini",
+        "cmds": ("gemini",),
         "models": ["gemini-2.5-pro", "gemini-2.5-flash"],
+        "supports_vision": True,
+    },
+    "qwen": {
+        "name": "Qwen Code",
+        "kind": "cli",
+        "cmds": ("qwen",),
+        "models": ["qwen3-coder-plus", "qwen-vl-max"],
         "supports_vision": True,
     },
     "opencode": {
         "name": "OpenCode CLI",
         "kind": "cli",
-        "cmd": "opencode",
+        "cmds": ("opencode",),
         "models": [],
         "supports_vision": True,
+    },
+    "claude": {
+        "name": "Claude Code",
+        "kind": "cli",
+        "cmds": ("claude",),
+        "models": ["sonnet", "opus", "haiku"],
+        "supports_vision": True,
+        "auth_check": "claude",
+    },
+    "codex": {
+        "name": "OpenAI Codex CLI",
+        "kind": "cli",
+        "cmds": ("codex",),
+        "models": ["gpt-5.4", "gpt-5.3-codex", "o4-mini"],
+        "supports_vision": True,
+        "auth_check": "codex",
     },
 }
 
@@ -129,6 +186,22 @@ def normalize_local_agent_id(raw: Any) -> str:
     return val if val in LOCAL_AGENT_IDS else "auto"
 
 
+def _expand_hint_path(template: str) -> Path | None:
+    os_mod = app_attr("os", os)
+    mapping = {
+        "HOME": str(Path.home()),
+        "LOCALAPPDATA": os_mod.environ.get("LOCALAPPDATA", ""),
+        "APPDATA": os_mod.environ.get("APPDATA", ""),
+    }
+    for key, val in mapping.items():
+        token = "{" + key + "}"
+        if token in template:
+            if not val:
+                return None
+            template = template.replace(token, val)
+    return Path(template)
+
+
 def _prefer_windows_binary(path_str: str) -> str:
     if not path_str:
         return ""
@@ -141,7 +214,7 @@ def _prefer_windows_binary(path_str: str) -> str:
     return path_str
 
 
-def _find_cli_binary(name: str) -> str:
+def _find_cli_binary(name: str, extra_paths: tuple[str, ...] = ()) -> str:
     """Locates an installed CLI agent binary, preferring .exe/.cmd over .ps1 on Windows."""
     shutil_mod = app_attr("shutil", shutil)
     os_mod = app_attr("os", os)
@@ -152,19 +225,31 @@ def _find_cli_binary(name: str) -> str:
     if found:
         return _prefer_windows_binary(found)
     if os_mod.name == "nt":
+        for tpl in extra_paths:
+            cand = _expand_hint_path(tpl)
+            if cand is not None and cand.is_file():
+                return str(cand)
         home = Path.home()
         appdata = os_mod.environ.get("APPDATA", "")
         localappdata = os_mod.environ.get("LOCALAPPDATA", "")
-        candidates = [
+        fallbacks = (
             home / ".local" / "bin" / f"{name}.exe",
             home / ".local" / "bin" / f"{name}.cmd",
             Path(appdata) / "npm" / f"{name}.cmd" if appdata else None,
             Path(localappdata) / "Programs" / name / f"{name}.exe" if localappdata else None,
-        ]
-        for cand in candidates:
+        )
+        for cand in fallbacks:
             if cand is not None and cand.is_file():
                 return str(cand)
     return ""
+
+
+def _has_desktop_hint(hints: tuple[str, ...]) -> bool:
+    for tpl in hints:
+        p = _expand_hint_path(tpl)
+        if p is not None and p.exists():
+            return True
+    return False
 
 
 def _cli_argv(exe: str, args: list[str]) -> list[str]:
@@ -190,7 +275,10 @@ def _clean_version_line(raw: str) -> str:
         s = line.strip()
         if not s or s.upper().startswith("WARNING:"):
             continue
-        return s[:64]
+        m = _VER_TOKEN_RE.search(s)
+        if m:
+            return "v" + m.group(1)
+        return s[:32]
     return ""
 
 
@@ -200,6 +288,52 @@ def _trim_err_snippet(stderr: str, stdout: str) -> str:
         if lines:
             return " | ".join(lines[:2])[:180]
     return ""
+
+
+def _check_cli_auth(auth_check: str, exe: str) -> tuple[bool, str]:
+    """Verifies login status for CLIs that install cleanly without an active account."""
+    if not auth_check:
+        return True, ""
+    sub_mod = app_attr("subprocess", subprocess)
+    os_mod = app_attr("os", os)
+    kwargs: dict[str, Any] = {
+        "capture_output": True,
+        "text": True,
+        "encoding": "utf-8",
+        "errors": "replace",
+        "timeout": 2.5,
+        "env": _agent_subprocess_env(),
+    }
+    if os_mod.name == "nt":
+        kwargs["creationflags"] = getattr(sub_mod, "CREATE_NO_WINDOW", 0)
+    try:
+        if auth_check == "claude":
+            proc = sub_mod.run(_cli_argv(exe, ["auth", "status", "--json"]), **kwargs)
+            raw = (proc.stdout or "").strip()
+            if raw.startswith("{"):
+                try:
+                    data = json.loads(raw)
+                    if isinstance(data, dict) and any(
+                        data.get(k) is False for k in ("loggedIn", "authenticated", "isLoggedIn")
+                    ):
+                        return False, "not logged in"
+                except ValueError:
+                    pass
+            combined = f"{proc.stdout or ''} {proc.stderr or ''}".lower()
+            if proc.returncode != 0 and "unknown command" not in combined and any(
+                tok in combined for tok in ("not logged", "unauthenticated", "login")
+            ):
+                return False, "not logged in"
+            return True, ""
+        if auth_check == "codex":
+            proc = sub_mod.run(_cli_argv(exe, ["login", "status"]), **kwargs)
+            combined = f"{proc.stdout or ''} {proc.stderr or ''}".lower()
+            if proc.returncode != 0 or any(tok in combined for tok in ("not logged in", "no active", "logged out")):
+                return False, "not logged in"
+            return True, ""
+    except Exception:
+        return True, ""
+    return True, ""
 
 
 def _probe_cli_agent(agent_id: str) -> dict[str, Any]:
@@ -218,8 +352,15 @@ def _probe_cli_agent(agent_id: str) -> dict[str, Any]:
         "supports_vision": bool(spec["supports_vision"]),
         "error": "",
     }
-    exe = _find_cli_binary(spec["cmd"])
+    exe = ""
+    extra = spec.get("extra_paths") or ()
+    for cmd_name in spec.get("cmds") or (agent_id,):
+        exe = _find_cli_binary(cmd_name, extra)
+        if exe:
+            break
     if not exe:
+        if _has_desktop_hint(spec.get("desktop_hints") or ()):
+            base["status"] = "needs_cli"
         return base
     base["path"] = exe
     sub_mod = app_attr("subprocess", subprocess)
@@ -240,13 +381,18 @@ def _probe_cli_agent(agent_id: str) -> dict[str, Any]:
         base["status"] = "broken"
         base["error"] = str(exc)[:120]
         return base
-    if proc.returncode == 0:
-        base["available"] = True
-        base["status"] = "ready"
-        base["version"] = _clean_version_line(proc.stdout or proc.stderr or "")
-    else:
+    if proc.returncode != 0:
         base["status"] = "broken"
         base["error"] = _trim_err_snippet(proc.stderr or "", proc.stdout or "") or f"exit {proc.returncode}"
+        return base
+    base["version"] = _clean_version_line(proc.stdout or proc.stderr or "")
+    authed, auth_err = _check_cli_auth(spec.get("auth_check", ""), exe)
+    if not authed:
+        base["status"] = "unauthenticated"
+        base["error"] = auth_err
+        return base
+    base["available"] = True
+    base["status"] = "ready"
     return base
 
 
@@ -284,7 +430,6 @@ def _probe_http_agent(agent_id: str) -> dict[str, Any]:
         data = resp.json()
     except Exception:
         return base
-    models: list[str] = []
     if agent_id == "ollama":
         raw_items = data.get("models") if isinstance(data, dict) else []
         models = sorted({str(m.get("name") or m.get("model") or "").strip() for m in (raw_items or []) if isinstance(m, dict)} - {""})
@@ -430,7 +575,7 @@ def _write_temp_images(tmpdir: Path, images: list[tuple[str, str]]) -> list[Path
     return paths
 
 
-def _parse_claude_json_output(raw: str) -> str:
+def _parse_generic_json_output(raw: str) -> str:
     txt = (raw or "").strip()
     if not txt:
         return ""
@@ -438,10 +583,11 @@ def _parse_claude_json_output(raw: str) -> str:
         obj = json.loads(txt)
         if isinstance(obj, dict):
             if obj.get("is_error"):
-                raise RuntimeError(str(obj.get("result") or "Claude Code returned an error"))
-            res = obj.get("result")
-            if isinstance(res, str):
-                return res.strip()
+                raise RuntimeError(str(obj.get("result") or obj.get("error") or "Agent returned an error"))
+            for key in ("result", "response", "text", "content"):
+                val = obj.get(key)
+                if isinstance(val, str) and val.strip():
+                    return val.strip()
     except ValueError:
         pass
     return txt
@@ -474,19 +620,6 @@ def _parse_claude_stream_json(raw: str) -> str:
                     if isinstance(blk, dict) and blk.get("type") == "text" and isinstance(blk.get("text"), str):
                         assistant_texts.append(blk["text"])
     return (final_result or "\n".join(assistant_texts)).strip()
-
-
-def _parse_gemini_json_output(raw: str) -> str:
-    txt = (raw or "").strip()
-    if not txt:
-        return ""
-    try:
-        obj = json.loads(txt)
-        if isinstance(obj, dict) and isinstance(obj.get("response"), str):
-            return obj["response"].strip()
-    except ValueError:
-        pass
-    return txt
 
 
 def _parse_opencode_ndjson(raw: str) -> str:
@@ -595,6 +728,12 @@ def _run_http_agent_chat(
     return reply, f"{agent['name']} ({model})"
 
 
+def _raise_cli_err(proc: subprocess.CompletedProcess[str], name: str) -> None:
+    if proc.returncode != 0:
+        detail = _trim_err_snippet(proc.stderr or "", proc.stdout or "") or f"exit {proc.returncode}"
+        raise HTTPException(status_code=502, detail=f"本地 Agent {name} 执行失败：{detail}")
+
+
 def run_local_agent_chat(
     cfg: dict[str, Any],
     *,
@@ -609,7 +748,7 @@ def run_local_agent_chat(
         wanted = normalize_local_agent_id(cfg.get("llm_local_agent"))
         if wanted != "auto":
             raise HTTPException(status_code=400, detail=f"未检测到可用的本地 Agent（{wanted}），请在设置中点击扫描或切换为自动优选。")
-        raise HTTPException(status_code=400, detail="未检测到可用的本地 AI Agent，请先安装或启动 Claude Code / Codex / Ollama 等工具，或切换为手动 API 接口。")
+        raise HTTPException(status_code=400, detail="未检测到可用的本地 AI Agent，请先安装或启动 Antigravity / ZCode / Ollama 等工具，或切换为手动 API 接口。")
 
     model_override = str(cfg.get("llm_local_agent_model") or "").strip()
     display_label = f"{agent['name']} ({model_override})" if model_override else agent["name"]
@@ -627,9 +766,66 @@ def run_local_agent_chat(
     prompt_text, images = _extract_prompt_and_images(messages)
     exe = agent["path"]
     aid = agent["id"]
+    name = agent["name"]
     with TemporaryDirectory(prefix="tela_ai_agent_") as td:
         tmpdir = Path(td)
-        if aid == "claude":
+        if aid == "antigravity":
+            img_paths = _write_temp_images(tmpdir, images)
+            full_prompt = ("Attached image files to inspect:\n" + "\n".join(str(p) for p in img_paths) + "\n\n" + prompt_text) if img_paths else prompt_text
+            use_stdin = len(full_prompt) > 4000 or "\n" in full_prompt
+            args = ["-p", "Follow all instructions from stdin and return only the final answer." if use_stdin else full_prompt, "--output-format", "json"]
+            if model_override:
+                args += ["--model", model_override]
+            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text=full_prompt if use_stdin else "", timeout=timeout, agent_name=name)
+            _raise_cli_err(proc, name)
+            try:
+                reply = _parse_generic_json_output(proc.stdout)
+            except RuntimeError as exc:
+                raise HTTPException(status_code=502, detail=f"本地 Agent {name} 返回错误：{exc}") from exc
+        elif aid == "zcode":
+            img_paths = _write_temp_images(tmpdir, images)
+            args: list[str] = []
+            for ip in img_paths:
+                args += ["--attach", str(ip)]
+            if len(prompt_text) > 3500 or "\n" in prompt_text:
+                pfile = tmpdir / "prompt.txt"
+                pfile.write_text(prompt_text, encoding="utf-8")
+                args += ["--attach", str(pfile), "-p", "Follow all instructions in the attached prompt file and return only the final result.", "--json"]
+            else:
+                args += ["-p", prompt_text, "--json"]
+            if model_override:
+                args += ["--model", model_override]
+            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text="", timeout=timeout, agent_name=name)
+            _raise_cli_err(proc, name)
+            try:
+                reply = _parse_generic_json_output(proc.stdout)
+            except RuntimeError as exc:
+                raise HTTPException(status_code=502, detail=f"本地 Agent {name} 返回错误：{exc}") from exc
+        elif aid == "workbuddy":
+            img_paths = _write_temp_images(tmpdir, images)
+            full_prompt = ("Attached image files:\n" + "\n".join(str(p) for p in img_paths) + "\n\n" + prompt_text) if img_paths else prompt_text
+            args = ["-p", "--no-session-persistence", "--tools", ""]
+            if model_override:
+                args += ["--settings", json.dumps({"model": model_override})]
+            use_arg = len(full_prompt) <= 3000 and "\n" not in full_prompt
+            if use_arg:
+                args.append(full_prompt)
+            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text="" if use_arg else full_prompt, timeout=timeout, agent_name=name)
+            _raise_cli_err(proc, name)
+            reply = (proc.stdout or "").strip()
+        elif aid == "dsh":
+            img_paths = _write_temp_images(tmpdir, images)
+            if len(prompt_text) > 3500 or "\n" in prompt_text or img_paths:
+                pfile = tmpdir / "prompt.txt"
+                body = (("Attached image files:\n" + "\n".join(str(p) for p in img_paths) + "\n\n") if img_paths else "") + prompt_text
+                pfile.write_text(body, encoding="utf-8")
+                task_arg = "Follow all instructions in prompt.txt and return only the final answer."
+            else:
+                task_arg = prompt_text
+            proc = _run_cli_subprocess(_cli_argv(exe, ["headless", task_arg]), cwd=td, stdin_text="", timeout=timeout, agent_name=name)
+            _raise_cli_err(proc, name)
+            reply = (proc.stdout or "").strip()
+        elif aid == "claude":
             common = ["-p", "--no-session-persistence", "--tools", "", "--permission-mode", "dontAsk"]
             if model_override:
                 common += ["--model", model_override]
@@ -639,22 +835,20 @@ def run_local_agent_chat(
                     blocks.append({"type": "image", "source": {"type": "base64", "media_type": mime, "data": b64}})
                 ndjson_in = json.dumps({"type": "user", "message": {"role": "user", "content": blocks}}, ensure_ascii=False) + "\n"
                 argv = _cli_argv(exe, [*common, "--input-format", "stream-json", "--output-format", "stream-json", "--verbose"])
-                proc = _run_cli_subprocess(argv, cwd=td, stdin_text=ndjson_in, timeout=timeout, agent_name=agent["name"])
-                if proc.returncode != 0:
-                    raise HTTPException(status_code=502, detail=f"本地 Agent {agent['name']} 执行失败：{(_trim_err_snippet(proc.stderr, proc.stdout) or f'exit {proc.returncode}')}")
+                proc = _run_cli_subprocess(argv, cwd=td, stdin_text=ndjson_in, timeout=timeout, agent_name=name)
+                _raise_cli_err(proc, name)
                 try:
                     reply = _parse_claude_stream_json(proc.stdout)
                 except RuntimeError as exc:
-                    raise HTTPException(status_code=502, detail=f"本地 Agent {agent['name']} 返回错误：{exc}") from exc
+                    raise HTTPException(status_code=502, detail=f"本地 Agent {name} 返回错误：{exc}") from exc
             else:
                 argv = _cli_argv(exe, [*common, "--output-format", "json"])
-                proc = _run_cli_subprocess(argv, cwd=td, stdin_text=prompt_text, timeout=timeout, agent_name=agent["name"])
-                if proc.returncode != 0:
-                    raise HTTPException(status_code=502, detail=f"本地 Agent {agent['name']} 执行失败：{(_trim_err_snippet(proc.stderr, proc.stdout) or f'exit {proc.returncode}')}")
+                proc = _run_cli_subprocess(argv, cwd=td, stdin_text=prompt_text, timeout=timeout, agent_name=name)
+                _raise_cli_err(proc, name)
                 try:
-                    reply = _parse_claude_json_output(proc.stdout)
+                    reply = _parse_generic_json_output(proc.stdout)
                 except RuntimeError as exc:
-                    raise HTTPException(status_code=502, detail=f"本地 Agent {agent['name']} 返回错误：{exc}") from exc
+                    raise HTTPException(status_code=502, detail=f"本地 Agent {name} 返回错误：{exc}") from exc
         elif aid == "codex":
             out_file = tmpdir / "codex_reply.txt"
             img_paths = _write_temp_images(tmpdir, images)
@@ -664,22 +858,23 @@ def run_local_agent_chat(
             for ip in img_paths:
                 args += ["-i", str(ip)]
             args.append("-")
-            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text=prompt_text, timeout=timeout, agent_name=agent["name"])
-            if proc.returncode != 0:
-                raise HTTPException(status_code=502, detail=f"本地 Agent {agent['name']} 执行失败：{(_trim_err_snippet(proc.stderr, proc.stdout) or f'exit {proc.returncode}')}")
+            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text=prompt_text, timeout=timeout, agent_name=name)
+            _raise_cli_err(proc, name)
             reply = out_file.read_text(encoding="utf-8", errors="replace").strip() if out_file.is_file() else ""
             if not reply:
                 reply = (proc.stdout or "").strip()
-        elif aid == "gemini":
+        elif aid in ("gemini", "qwen"):
             img_paths = _write_temp_images(tmpdir, images)
             full_prompt = ("\n".join(f"@{p.name}" for p in img_paths) + "\n\n" + prompt_text) if img_paths else prompt_text
             args = ["-p", "", "--output-format", "json"]
             if model_override:
                 args += ["-m", model_override]
-            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text=full_prompt, timeout=timeout, agent_name=agent["name"])
-            if proc.returncode != 0:
-                raise HTTPException(status_code=502, detail=f"本地 Agent {agent['name']} 执行失败：{(_trim_err_snippet(proc.stderr, proc.stdout) or f'exit {proc.returncode}')}")
-            reply = _parse_gemini_json_output(proc.stdout)
+            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text=full_prompt, timeout=timeout, agent_name=name)
+            _raise_cli_err(proc, name)
+            try:
+                reply = _parse_generic_json_output(proc.stdout)
+            except RuntimeError as exc:
+                raise HTTPException(status_code=502, detail=f"本地 Agent {name} 返回错误：{exc}") from exc
         elif aid == "opencode":
             img_paths = _write_temp_images(tmpdir, images)
             args = ["run", "--format", "json"]
@@ -693,15 +888,14 @@ def run_local_agent_chat(
                 args += ["--file", str(pfile), "Follow all instructions in the attached prompt file and return only the final answer."]
             else:
                 args.append(prompt_text)
-            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text="", timeout=timeout, agent_name=agent["name"])
-            if proc.returncode != 0:
-                raise HTTPException(status_code=502, detail=f"本地 Agent {agent['name']} 执行失败：{(_trim_err_snippet(proc.stderr, proc.stdout) or f'exit {proc.returncode}')}")
+            proc = _run_cli_subprocess(_cli_argv(exe, args), cwd=td, stdin_text="", timeout=timeout, agent_name=name)
+            _raise_cli_err(proc, name)
             reply = _parse_opencode_ndjson(proc.stdout)
         else:
             raise HTTPException(status_code=400, detail=f"暂不支持的本地 Agent 类型：{aid}")
 
     if not reply:
-        raise HTTPException(status_code=502, detail=f"本地 Agent {agent['name']} 返回了空内容，请重试。")
+        raise HTTPException(status_code=502, detail=f"本地 Agent {name} 返回了空内容，请重试。")
     return reply, display_label
 
 

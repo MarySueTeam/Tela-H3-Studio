@@ -3398,7 +3398,7 @@ html[data-theme="dark"] .bw-plugin-pill.active {
 /* Settings -> Local AI Agent Discovery Cards */
 .la-box { display: flex; flex-direction: column; gap: 8px; }
 .la-toolbar { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
-.la-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(175px, 1fr)); gap: 8px; }
+.la-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
 .la-card {
   display: flex; flex-direction: column; gap: 4px; text-align: left;
   padding: 9px 10px; border-radius: 10px; border: 1px solid var(--line);
@@ -3409,6 +3409,7 @@ html[data-theme="dark"] .bw-plugin-pill.active {
   border-color: var(--blue); background: var(--blue-s);
   box-shadow: 0 0 0 1px rgba(59, 130, 246, 0.25);
 }
+.la-card.is-muted { opacity: 0.72; }
 .la-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
 .la-name { font-size: 12.5px; font-weight: 700; color: var(--ink); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .la-badge {
@@ -3416,10 +3417,19 @@ html[data-theme="dark"] .bw-plugin-pill.active {
   border: 1px solid var(--line); color: var(--ink-2); background: var(--surface); white-space: nowrap;
 }
 .la-badge.ready { border-color: rgba(16, 185, 129, 0.5); background: rgba(16, 185, 129, 0.14); color: #047857; }
+.la-badge.warn { border-color: rgba(245, 158, 11, 0.5); background: rgba(245, 158, 11, 0.14); color: #B45309; }
 html[data-theme="dark"] .la-badge.ready { color: #6EE7B7; background: rgba(16, 185, 129, 0.22); }
+html[data-theme="dark"] .la-badge.warn { color: #FCD34D; background: rgba(245, 158, 11, 0.22); }
 .la-meta { font-size: 11px; color: var(--ink-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .la-empty {
   grid-column: 1 / -1; padding: 10px 12px; border-radius: 10px;
   border: 1px dashed var(--line-hover); background: var(--soft); color: var(--ink-2); font-size: 12px;
 }
 .la-foot { grid-column: 1 / -1; font-size: 11px; color: var(--ink-2); line-height: 1.45; }
+.api-preset-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.api-preset-pill {
+  padding: 3px 9px; border-radius: 99px; border: 1px solid var(--line);
+  background: var(--soft); color: var(--ink-2); font-size: 11.5px; font-weight: 600;
+  cursor: pointer; transition: 0.14s; white-space: nowrap;
+}
+.api-preset-pill:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-s); }

@@ -939,20 +939,44 @@ function _syncLocalAgentDatalist() {
   dl.innerHTML = (found?.models || []).map(m => `<option value="${esc(m)}"></option>`).join('');
 }
 
+const _LLM_API_PRESETS = {
+  doubao: ['https://ark.cn-beijing.volces.com/api/v3', 'ep-请替换为接入点ID', '已填入豆包 / 火山方舟：请将模型名替换为控制台推理接入点 ID（ep-...）。'],
+  deepseek: ['https://api.deepseek.com/v1', 'deepseek-chat', '已填入 DeepSeek：适合 AI 写词与扩写（不支持看图识别）。'],
+  zhipu: ['https://open.bigmodel.cn/api/paas/v4', 'glm-4.5v', '已填入智谱 GLM：支持看图识别与换人看片写词。'],
+  qwen: ['https://dashscope.aliyuncs.com/compatible-mode/v1', 'qwen-vl-max', '已填入通义千问：支持看图识别，纯写词可改填 qwen-plus。'],
+  kimi: ['https://api.moonshot.cn/v1', 'moonshot-v1-8k-vision-preview', '已填入 Kimi 月之暗面：当前模型支持看图识别。'],
+  siliconflow: ['https://api.siliconflow.cn/v1', 'Qwen/Qwen2.5-VL-72B-Instruct', '已填入硅基流动：支持看图识别，可点拉取切换模型。'],
+  openrouter: ['https://openrouter.ai/api/v1', 'google/gemini-2.5-flash', '已填入 OpenRouter：支持多种看图与写词模型。'],
+  ollama: ['http://127.0.0.1:11434/v1', '', '已填入本地 Ollama（API Key 可留空，请点拉取选模型）。'],
+};
+export function applyLlmApiPreset(id) {
+  const p = _LLM_API_PRESETS[id];
+  if (!p) return;
+  document.getElementById('cfgLlmBase').value = p[0];
+  document.getElementById('cfgLlmModel').value = p[1];
+  const st = document.getElementById('cfgLlmStatus');
+  if (st) st.textContent = p[2];
+  if (id !== 'ollama') document.getElementById('cfgLlmKey')?.focus?.();
+}
 function _renderLocalAiAgents() {
   const host = document.getElementById('cfgLocalAgentList');
   if (!host) return;
   if (_laState.scanning) { host.innerHTML = `<div class="la-empty">正在扫描本机 AI Agent...</div>`; return; }
   const ready = _laState.list.filter(a => a.available);
+  const unauth = _laState.list.filter(a => a.status === 'unauthenticated');
   const broken = _laState.list.filter(a => a.status === 'broken');
+  const noCli = _laState.list.filter(a => a.status === 'needs_cli');
   const rec = ready.find(a => a.id === _laState.recommended) || ready[0] || null;
-  const autoCls = _laState.agent === 'auto' ? 'active' : '';
   const cards = [
-    `<button type="button" class="la-card ${autoCls}" onclick="selectLocalAiAgent('auto')"><div class="la-head"><span class="la-name">自动优选</span><span class="la-badge ${rec ? 'ready' : ''}">${rec ? '推荐' : '未就绪'}</span></div><div class="la-meta">${esc(rec ? rec.name : '未检测到可用 Agent')}</div></button>`,
-    ...ready.map(a => `<button type="button" class="la-card ${_laState.agent === a.id ? 'active' : ''}" onclick="selectLocalAiAgent('${esc(a.id)}')"><div class="la-head"><span class="la-name" data-i18n-skip>${esc(a.name)}</span><span class="la-badge ready">已就绪</span></div><div class="la-meta">${esc(a.version || (a.kind === 'http' ? '本地服务' : 'CLI'))} · ${a.supports_vision ? '支持看图' : '纯文本'}</div></button>`),
+    `<button type="button" class="la-card ${_laState.agent === 'auto' ? 'active' : ''}" onclick="selectLocalAiAgent('auto')"><div class="la-head"><span class="la-name">自动优选</span><span class="la-badge ${rec ? 'ready' : ''}">${rec ? '推荐' : '未就绪'}</span></div><div class="la-meta" title="${esc(rec ? rec.name : '')}">${esc(rec ? rec.name : '未检测到可用 Agent')}</div></button>`,
+    ...ready.map(a => `<button type="button" class="la-card ${_laState.agent === a.id ? 'active' : ''}" onclick="selectLocalAiAgent('${esc(a.id)}')" title="${esc(a.path || a.base_url || a.name)}"><div class="la-head"><span class="la-name" data-i18n-skip>${esc(a.name)}</span><span class="la-badge ready">已就绪</span></div><div class="la-meta">${esc(a.version || (a.kind === 'http' ? '本地服务' : 'CLI'))} · ${a.supports_vision ? '支持看图' : '纯文本'}</div></button>`),
   ];
-  const brokenNote = broken.length ? ` · 异常已跳过：${broken.map(b => b.name).join('、')}` : '';
-  const foot = `<div class="la-foot">支持识别：Claude Code / Codex CLI / Gemini CLI / OpenCode / Ollama / LM Studio${esc(brokenNote)}</div>`;
+  const notes = [
+    unauth.length ? `未登录账号：${unauth.map(x => x.name).join('、')}` : '',
+    broken.length ? `异常已跳过：${broken.map(b => b.name).join('、')}` : '',
+    noCli.length ? `未装命令行：${noCli.map(x => x.name).join('、')}` : '',
+  ].filter(Boolean);
+  const foot = `<div class="la-foot">支持自动识别：Antigravity / ZCode / WorkBuddy / DeepSeek Harness / Gemini / Qwen / Ollama / LM Studio / Claude / Codex${notes.length ? ' · ' + esc(notes.join(' · ')) : ''}</div>`;
   host.innerHTML = ready.length ? (cards.join('') + foot) : (cards[0] + `<div class="la-empty">暂未检测到可用本地 Agent，可点击“扫描本机 Agent”或切回手动 API 接口。</div>` + foot);
 }
 
@@ -1752,6 +1776,7 @@ registerActions({
   setLlmProviderMode,
   scanLocalAiAgents,
   selectLocalAiAgent,
+  applyLlmApiPreset,
   fetchLlmModels,
   testLlmConn,
   onRamBudgetModeChange,

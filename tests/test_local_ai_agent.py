@@ -58,7 +58,8 @@ class LocalAiAgentTests(unittest.TestCase):
                 )
             raise ConnectionError("refused")
 
-        with patch.object(la, "_find_cli_binary", side_effect=lambda name: bins.get(name, "")), \
+        with patch.object(la, "_find_cli_binary", side_effect=lambda name, extra=(): bins.get(name, "")), \
+             patch.object(la, "_has_desktop_hint", return_value=False), \
              patch.object(studio_app.subprocess, "run", side_effect=fake_run), \
              patch.object(studio_app.requests, "get", side_effect=fake_get):
             res1 = la.discover_local_ai_agents(force=True)
@@ -68,7 +69,7 @@ class LocalAiAgentTests(unittest.TestCase):
             res3 = la.discover_local_ai_agents(force=True)
 
         self.assertTrue(res1["ok"])
-        self.assertEqual(res1["recommended_id"], "claude")
+        self.assertEqual(res1["recommended_id"], "ollama")
         self.assertEqual(res1["ready_count"], 3)
         by_id = {a["id"]: a for a in res1["agents"]}
         self.assertTrue(by_id["claude"]["available"])
@@ -82,7 +83,7 @@ class LocalAiAgentTests(unittest.TestCase):
         self.assertEqual(res2["ready_count"], 3)
         self.assertEqual(first_calls, cached_calls)
         self.assertGreater(len(run_calls), cached_calls)
-        self.assertEqual(res3["recommended_id"], "claude")
+        self.assertEqual(res3["recommended_id"], "ollama")
 
     def test_claude_text_only_and_no_bare_and_strips_claudecode(self):
         fake_agent = {
@@ -227,6 +228,87 @@ class LocalAiAgentTests(unittest.TestCase):
         self.assertEqual(label, "Ollama (qwen2.5-vl:7b)")
         self.assertEqual(post_mock.call_args.args[0], "http://127.0.0.1:11434/v1/chat/completions")
         self.assertEqual(post_mock.call_args.kwargs["json"]["model"], "qwen2.5-vl:7b")
+
+    def test_unauthenticated_claude_and_codex_skipped_for_antigravity_and_zcode(self):
+        bins = {
+            "agy": r"C:\fake\agy.exe",
+            "zcode": r"C:\fake\zcode.cmd",
+            "claude": r"C:\fake\claude.exe",
+            "codex": r"C:\fake\codex.cmd",
+        }
+
+        def fake_run(argv, **kwargs):
+            exe = argv[0].lower()
+            if "agy" in exe:
+                return SimpleNamespace(returncode=0, stdout="agy 1.2.3\n", stderr="")
+            if "zcode" in exe:
+                return SimpleNamespace(returncode=0, stdout="zcode-app-cli 4.1.2-52\n", stderr="")
+            if "claude" in exe:
+                if "auth" in argv:
+                    return SimpleNamespace(returncode=1, stdout='{"loggedIn": false}', stderr="")
+                return SimpleNamespace(returncode=0, stdout="2.1.288 (Claude Code)\n", stderr="")
+            if "codex" in exe:
+                if "login" in argv:
+                    return SimpleNamespace(returncode=1, stdout="Not logged in", stderr="")
+                return SimpleNamespace(returncode=0, stdout="codex-cli 0.164.0\n", stderr="")
+            return SimpleNamespace(returncode=1, stdout="", stderr="")
+
+        with patch.object(la, "_find_cli_binary", side_effect=lambda name, extra=(): bins.get(name, "")), \
+             patch.object(la, "_has_desktop_hint", return_value=False), \
+             patch.object(studio_app.subprocess, "run", side_effect=fake_run), \
+             patch.object(studio_app.requests, "get", side_effect=ConnectionError("refused")):
+            res = la.discover_local_ai_agents(force=True)
+
+        by_id = {a["id"]: a for a in res["agents"]}
+        self.assertEqual(res["recommended_id"], "antigravity")
+        self.assertTrue(by_id["antigravity"]["available"])
+        self.assertEqual(by_id["antigravity"]["version"], "v1.2.3")
+        self.assertTrue(by_id["zcode"]["available"])
+        self.assertEqual(by_id["zcode"]["version"], "v4.1.2-52")
+        self.assertFalse(by_id["claude"]["available"])
+        self.assertEqual(by_id["claude"]["status"], "unauthenticated")
+        self.assertEqual(by_id["claude"]["version"], "v2.1.288")
+        self.assertFalse(by_id["codex"]["available"])
+        self.assertEqual(by_id["codex"]["status"], "unauthenticated")
+        self.assertEqual(by_id["codex"]["version"], "v0.164.0")
+
+    def test_new_agent_adapters_antigravity_zcode_workbuddy_dsh(self):
+        cases = [
+            ("antigravity", "Antigravity (agy)", r"C:\fake\agy.exe", '{"result": "AGY OK"}', "AGY OK", "gemini-4-hydrogen"),
+            ("zcode", "ZCode", r"C:\fake\zcode.cmd", '{"response": "ZCODE OK"}', "ZCODE OK", "glm-5"),
+            ("workbuddy", "WorkBuddy / CodeBuddy", r"C:\fake\codebuddy.cmd", "WORKBUDDY OK\n", "WORKBUDDY OK", ""),
+            ("dsh", "DeepSeek Harness", r"C:\fake\dsh.cmd", "DSH OK\n", "DSH OK", ""),
+        ]
+        for aid, name, exe, stdout_txt, expected, model in cases:
+            fake_agent = {"id": aid, "name": name, "kind": "cli", "path": exe, "available": True, "models": [], "default_model": ""}
+            seen: dict = {}
+
+            def fake_run(argv, **kwargs):
+                seen["argv"] = list(argv)
+                return SimpleNamespace(returncode=0, stdout=stdout_txt, stderr="")
+
+            with patch.object(la, "resolve_local_ai_agent", return_value=fake_agent), \
+                 patch.object(studio_app.subprocess, "run", side_effect=fake_run):
+                reply, _ = la.run_local_agent_chat(
+                    {"llm_provider": "local_agent", "llm_local_agent": aid, "llm_local_agent_model": model},
+                    messages=[{"role": "user", "content": "Say OK"}],
+                )
+            self.assertEqual(reply, expected, aid)
+            if aid == "antigravity":
+                self.assertIn("--output-format", seen["argv"])
+                self.assertIn("gemini-4-hydrogen", seen["argv"])
+            elif aid == "zcode":
+                self.assertIn("--json", seen["argv"])
+                self.assertIn("glm-5", seen["argv"])
+            elif aid == "dsh":
+                self.assertEqual(seen["argv"][1], "headless")
+
+    def test_settings_modal_widened_and_provider_presets_present(self):
+        root = Path(__file__).resolve().parents[1]
+        html = (root / "studio" / "static" / "index.html").read_text(encoding="utf-8")
+        self.assertIn('max-width:860px', html)
+        for preset_id in ("doubao", "deepseek", "zhipu", "qwen", "kimi"):
+            self.assertIn(f"applyLlmApiPreset('{preset_id}')", html)
 
     def test_api_endpoints_settings_test_polish_and_analyze(self):
         client = TestClient(studio_app.app)

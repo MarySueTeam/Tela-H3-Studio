@@ -3266,7 +3266,7 @@
 <!-- MODAL 4: GLOBAL SETTINGS                                                  -->
 <!-- ========================================================================= -->
 <div class="mask" id="settingsModal" onclick="if(event.target===this)closeModal('settingsModal')">
-  <div class="modal" style="max-width:650px;">
+  <div class="modal" style="max-width:860px;width:min(860px,94vw);">
     <div class="modal-h">
       <div style="font-size:15.5px;font-weight:700;">全局设置</div>
       <button class="btn btn-sm" onclick="closeModal('settingsModal')" data-i18n-key="action.close">关闭</button>
@@ -3492,6 +3492,17 @@
             </div>
           </div>
           <div id="cfgLlmApiBox" style="display:flex;flex-direction:column;gap:8px;">
+            <div class="api-preset-bar">
+              <span class="sub" style="margin-right:2px;">常用服务商一键填入：</span>
+              <button type="button" class="api-preset-pill" onclick="applyLlmApiPreset('doubao')">豆包 · 火山方舟</button>
+              <button type="button" class="api-preset-pill" onclick="applyLlmApiPreset('deepseek')">DeepSeek</button>
+              <button type="button" class="api-preset-pill" onclick="applyLlmApiPreset('zhipu')">智谱 GLM（看图推荐）</button>
+              <button type="button" class="api-preset-pill" onclick="applyLlmApiPreset('qwen')">通义千问 Qwen</button>
+              <button type="button" class="api-preset-pill" onclick="applyLlmApiPreset('kimi')">Kimi 月之暗面</button>
+              <button type="button" class="api-preset-pill" onclick="applyLlmApiPreset('siliconflow')">硅基流动</button>
+              <button type="button" class="api-preset-pill" onclick="applyLlmApiPreset('openrouter')">OpenRouter</button>
+              <button type="button" class="api-preset-pill" onclick="applyLlmApiPreset('ollama')">Ollama 本地</button>
+            </div>
             <input type="text" id="cfgLlmBase" placeholder="Base URL，如 https://open.bigmodel.cn/api/paas/v4 或 http://localhost:11434/v1" />
             <div class="g2">
               <input type="password" id="cfgLlmKey" placeholder="API Key（留空保持已存密钥不变）" />
