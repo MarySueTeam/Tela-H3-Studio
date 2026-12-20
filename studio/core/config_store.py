@@ -441,6 +441,7 @@ DEFAULT_CONFIG: dict[str, Any] = {
     "llm_api_key": "",
     "llm_model": "deepseek-chat",
     "llm_auto_analyze": True,
+    "llm_auto_unload": False,
     "auto_check_update": True,
     "update_mirror": "",
     "model_download_source": "auto",  # auto | hf_mirror | huggingface | modelscope

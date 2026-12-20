@@ -57,6 +57,7 @@ from studio.services.comfy_llm import (
     run_llm_local_agents,
     run_llm_models,
     run_llm_test,
+    run_llm_unload_local,
     run_polish_prompt,
     run_swap_watch_prompt,
 )
@@ -387,6 +388,7 @@ __all__ = [
     "run_llm_local_agents",
     "run_llm_models",
     "run_llm_test",
+    "run_llm_unload_local",
     "run_local_agent_chat",
     "run_polish_prompt",
     "run_swap_watch_prompt",

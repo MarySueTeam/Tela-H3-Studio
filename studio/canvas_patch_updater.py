@@ -264,8 +264,9 @@ def _manifest_urls() -> list[str]:
 
 def _fetch_manifest() -> dict[str, Any]:
     last_error: Exception | None = None
-    for url in _manifest_urls():
+    for raw_url in _manifest_urls():
         try:
+            url = _validate_download_url(raw_url)
             resp = requests.get(
                 url,
                 headers={"User-Agent": "Tela-Canvas-Patch-Updater"},

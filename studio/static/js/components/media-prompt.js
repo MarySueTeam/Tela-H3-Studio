@@ -1419,7 +1419,26 @@ export function buildSwapTemplateText({ style, target, role, subjectLead, resolv
   return `Replace ${target} in <Video 1> with ${role} from <Picture 1>${extraClause}, keeping the exact face, hairstyle, skin tone, and clothing from <Picture 1> consistent in every frame, repeating the same actions and timing, and keeping the ${others} from <Video 1>.${noteClause}`;
 }
 
+export async function unloadLocalLlmVram(btn = null) {
+  const orig = btn ? btn.textContent : '';
+  if (btn) { btn.disabled = true; btn.textContent = '释放中...'; }
+  const stEl = document.getElementById('cfgLlmStatus');
+  try {
+    const res = await callApiJson('/api/llm/unload-local', { method: 'POST', body: '{}' });
+    const msg = res?.message || '已发送释放显存指令';
+    if (stEl) { stEl.style.color = '#059669'; stEl.textContent = msg; }
+    toast(msg);
+  } catch (err) {
+    const msg = `释放失败：${err?.message || err}`;
+    if (stEl) { stEl.style.color = '#DC2626'; stEl.textContent = msg; }
+    toast(msg);
+  } finally {
+    if (btn) { btn.disabled = false; btn.textContent = orig; }
+  }
+}
+
 registerActions({
+  unloadLocalLlmVram,
   loadPromptBank,
   getPromptTextByKind,
   applyPromptEntry,

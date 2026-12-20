@@ -1050,7 +1050,7 @@ export function captureSettingsSnapshot() {
     llm_base: String(g('cfgLlmBase')?.value || '').trim(),
     llm_key: String(g('cfgLlmKey')?.value || '').trim(),
     llm_model: String(g('cfgLlmModel')?.value || '').trim(),
-    llm_auto: g('cfgLlmAuto')?.checked !== false,
+    llm_auto: g('cfgLlmAuto')?.checked !== false, llm_auto_unload: !!g('cfgLlmAutoUnload')?.checked,
     mcp_port: String(g('cfgMcpPort')?.value || ''),
     auto_check_update: g('cfgAutoCheckUpdate')?.checked !== false,
     update_mirror: String(g('cfgUpdateMirror')?.value || '').trim()
@@ -1105,7 +1105,7 @@ export function fillSettingsModal() {
   document.getElementById('cfgLlmKey').value = '';
   document.getElementById('cfgLlmKey').placeholder = c.has_llm_key ? '已保存 API Key（留空保持不变）' : '填写 API Key（本地 Ollama 可留空）';
   document.getElementById('cfgLlmModel').value = c.llm_model || '';
-  document.getElementById('cfgLlmAuto').checked = c.llm_auto_analyze !== false;
+  document.getElementById('cfgLlmAuto').checked = c.llm_auto_analyze !== false; const auEl = document.getElementById('cfgLlmAutoUnload'); if (auEl) auEl.checked = !!c.llm_auto_unload;
   document.getElementById('cfgLlmStatus').textContent = '';
   const autoUpdEl = document.getElementById('cfgAutoCheckUpdate');
   if (autoUpdEl) autoUpdEl.checked = c.auto_check_update !== false;
@@ -1318,7 +1318,7 @@ export async function saveSettings(opts = {}) {
       llm_api_base: document.getElementById('cfgLlmBase').value.trim(),
       llm_api_key: keyVal || null,
       llm_model: document.getElementById('cfgLlmModel').value.trim(),
-      llm_auto_analyze: document.getElementById('cfgLlmAuto').checked,
+      llm_auto_analyze: document.getElementById('cfgLlmAuto').checked, llm_auto_unload: !!document.getElementById('cfgLlmAutoUnload')?.checked,
       auto_check_update: document.getElementById('cfgAutoCheckUpdate')?.checked !== false,
       update_mirror: (document.getElementById('cfgUpdateMirror')?.value || '').trim(),
       model_download_source: normalizeModelDownloadSource(document.getElementById('cfgDownloadSource')?.value || 'auto')

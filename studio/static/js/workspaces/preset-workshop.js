@@ -975,7 +975,7 @@ function _pwRenderConfigCard(item, isSaved, gpu, defId, showTaskTag, catLabel = 
     ${ctrlRow}
     <div class="pw-cfg-spec">${[modeTag, stepBrief, accelTag, health.finalSize, health.eta].filter(Boolean).map(x => esc(x)).join(' · ')}</div>
     ${health.missing ? `<button type="button" class="pw-cfg-miss" onclick="openModelsHighlight('${esc(health.missing.pkgId || '')}')">⚠ ${esc(_pwShortMissLabel(health.missing))} · 补装</button>` : ''}
-    <div class="pw-cfg-foot"><button type="button" class="btn btn-sm btn-blue pw-cfg-use" onclick="pwUsePresetFromList('${kind}','${esc(item.id)}')">▶ 使用</button><button type="button" class="btn btn-sm pw-cfg-edit" onclick="pwEditPresetFromList('${kind}','${esc(item.id)}')">编辑</button><details class="pw-more-menu"><summary title="更多操作" aria-label="更多操作">···</summary><div class="pw-more-pop">${isSaved ? `<button type="button" onclick="pwToggleDefaultRecipe('${esc(item.id)}')">${isDef ? '取消启动默认' : '设为启动默认'}</button>` : ''}<button type="button" onclick="pwDuplicatePreset('${kind}','${esc(item.id)}')">${isSaved ? '复制配置' : '复制一份另存'}</button><button type="button" onclick="pwExportRecipeById('${esc(item.id)}')">导出分享文件</button>${isSaved ? `<button type="button" class="danger" onclick="pwDeleteSavedRecipe('${esc(item.id)}')">删除配置</button>` : ''}</div></details></div>
+    <div class="pw-cfg-foot"><button type="button" class="btn btn-sm btn-blue pw-cfg-use" onclick="pwUsePresetFromList('${kind}','${esc(item.id)}')">▶ 使用</button><button type="button" class="btn btn-sm pw-cfg-edit" onclick="pwEditPresetFromList('${kind}','${esc(item.id)}')">编辑</button><button type="button" class="btn btn-sm pw-cfg-exp" title="导出 .tela-preset.json 配置分享卡" onclick="pwExportRecipeById('${esc(item.id)}')">📤 导出</button><details class="pw-more-menu"><summary title="更多操作" aria-label="更多操作">···</summary><div class="pw-more-pop">${isSaved ? `<button type="button" onclick="pwToggleDefaultRecipe('${esc(item.id)}')">${isDef ? '取消启动默认' : '设为启动默认'}</button>` : ''}<button type="button" onclick="pwDuplicatePreset('${kind}','${esc(item.id)}')">${isSaved ? '复制配置' : '复制一份另存'}</button><button type="button" onclick="pwExportRecipeById('${esc(item.id)}')">导出分享文件</button>${isSaved ? `<button type="button" class="danger" onclick="pwDeleteSavedRecipe('${esc(item.id)}')">删除配置</button>` : ''}</div></details></div>
   </article>`;
 }
 
@@ -992,8 +992,8 @@ function _pwRenderListView() {
   const activeGrp = sf !== 'all' ? groups.find(g => g.id === sf) : null;
   const catLblFor = c => (f !== 'all' && sf === 'all' && groups.length) ? (groups.find(g => g.id === _pwInferCategory(c))?.label || '') : '';
   const builtinsHtml = `${activeGrp ? `<div class="pw-cat-active-hint">${esc(activeGrp.label)} · ${esc(activeGrp.hint)}</div>` : ''}<div class="pw-card-grid">${builtinList.map(c => _pwRenderConfigCard(c, false, gpu, defId, f === 'all', catLblFor(c))).join('')}</div>`;
-  return `<section class="pw-center-head"><div class="pw-center-head-top"><div class="pw-head-l"><div class="pw-title-badge" data-i18n-skip>⚡</div><div><div class="pw-head-title">配置中心</div><div class="pw-head-sub">按场景挑配置直接用，每张卡已帮你检查好本机能不能跑</div></div></div><div class="pw-head-r"><button type="button" class="btn" onclick="closePresetWorkshop()">← 返回创作</button></div></div><div class="pw-hw-strip"><div class="pw-hw-strip-l"><span class="pw-gpu-pill" title="${esc(gpu.shortHint)}"><span>🩺 本机算力：</span><span class="pw-gpu-tier">${esc(gpu.badge)}</span></span><span class="pw-hw-model-txt">${esc(_pwInstalledModelSummary())}</span></div><div class="pw-hw-strip-r"><button type="button" class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button></div></div></section>
-    <section class="pw-list-toolbar"><div class="pw-filter-tabs" role="tablist" aria-label="按任务筛选配置">${[['video', '🎬 视频生成'], ['swap', '🎭 视频换人'], ['image', '🖼️ 超清生图'], ['all', '全部']].map(([k, lbl]) => `<button type="button" role="tab" aria-selected="${f === k ? 'true' : 'false'}" class="pw-filter-tab ${f === k ? 'active' : ''}" onclick="pwSetListFilter('${k}')"><span>${esc(lbl)}</span><span class="pw-filter-cnt mono">${countFor(k)}</span></button>`).join('')}</div><div class="pw-toolbar-ops"><button type="button" class="btn btn-sm btn-blue" onclick="pwStartNewPreset('${f}')">+ 新建配置</button><button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('${importTask}')">📥 导入配置</button></div></section>
+  return `<section class="pw-center-head"><div class="pw-center-head-top"><div class="pw-head-l"><div class="pw-title-badge" data-i18n-skip>⚡</div><div><div class="pw-head-title"><span>配置中心</span><span class="pw-exp-tag">实验模式</span></div><div class="pw-head-sub">实验性功能：按场景挑配置直接用，支持一键导出分享与导入复用，每张卡已帮你检查本机能不能跑</div></div></div><div class="pw-head-r"><button type="button" class="btn" onclick="closePresetWorkshop()">← 返回创作</button></div></div><div class="pw-hw-strip"><div class="pw-hw-strip-l"><span class="pw-gpu-pill" title="${esc(gpu.shortHint)}"><span>🩺 本机算力：</span><span class="pw-gpu-tier">${esc(gpu.badge)}</span></span><span class="pw-hw-model-txt">${esc(_pwInstalledModelSummary())}</span></div><div class="pw-hw-strip-r"><button type="button" class="btn btn-sm" onclick="openModal('modelsModal')">模型管家</button></div></div></section>
+    <section class="pw-list-toolbar"><div class="pw-filter-tabs" role="tablist" aria-label="按任务筛选配置">${[['video', '🎬 视频生成'], ['swap', '🎭 视频换人'], ['image', '🖼️ 超清生图'], ['all', '全部']].map(([k, lbl]) => `<button type="button" role="tab" aria-selected="${f === k ? 'true' : 'false'}" class="pw-filter-tab ${f === k ? 'active' : ''}" onclick="pwSetListFilter('${k}')"><span>${esc(lbl)}</span><span class="pw-filter-cnt mono">${countFor(k)}</span></button>`).join('')}</div><div class="pw-toolbar-ops"><button type="button" class="btn btn-sm btn-blue" onclick="pwStartNewPreset('${f}')">+ 新建配置</button><button type="button" class="btn btn-sm" onclick="pwOpenUniversalImporter('${importTask}')">📥 导入配置</button><button type="button" class="btn btn-sm" onclick="pwExportMyBundle()">📤 导出配置</button></div></section>
     ${f === 'video' ? `<div class="pw-subfilter-row"><button type="button" class="pw-subfilter-pill ${sf === 'all' ? 'active' : ''}" onclick="pwSetListSubFilter('all')">全部分类</button>${groups.map(g => `<button type="button" class="pw-subfilter-pill ${sf === g.id ? 'active' : ''}" onclick="pwSetListSubFilter('${g.id}')">${esc(g.label)}</button>`).join('')}</div>` : ''}
     <div class="pw-dual-layout">
       <section class="pw-list-section pw-zone-panel pw-zone-mine">
@@ -1029,6 +1029,7 @@ function _pwRenderEditorView() {
       ${_pwState.newTaskPicked ? `<div class="pw-editor-bar-r">
         ${isNew ? `<div class="pw-editor-task-seg" role="tablist" aria-label="切换任务类型">${['video', 'swap', 'image'].map(k => `<button type="button" role="tab" aria-selected="${t === k ? 'true' : 'false'}" class="pw-editor-task-btn ${t === k ? 'active' : ''}" onclick="pwSetTargetTask('${k}')">${_pwTaskMeta(k).icon} ${esc(_pwTaskMeta(k).shortTitle)}</button>`).join('')}</div>` : `<span class="pw-task-mini pw-task-mini-lg">${tMeta.icon} ${esc(tMeta.title)}</span>`}
         <button type="button" class="btn btn-sm" onclick="pwQuickSaveFromEditor(${isEditSaved ? 'false' : 'true'})">💾 保存</button>
+        <button type="button" class="btn btn-sm" onclick="pwExportCurrentJson()">📤 导出</button>
         <button type="button" class="btn btn-sm btn-blue pw-btn-apply-sm" onclick="pwApplyAndGo()">⚡ 使用此配置</button>
         <details class="pw-more-menu"><summary title="更多操作" aria-label="更多操作">···</summary><div class="pw-more-pop">
           ${isEditSaved ? `<button type="button" onclick="pwQuickSaveFromEditor(true)">另存为新副本</button><button type="button" onclick="pwOpenSaveModal('${esc(_pwState.activeSavedId)}')">编辑备注与分类</button>` : ''}
@@ -1116,7 +1117,7 @@ export function openPresetWorkshop(preferredTask = '', entryView = 'list') {
   document.getElementById('beginnerView')?.classList?.add('hidden');
   document.getElementById('proView')?.classList?.add('hidden');
   document.getElementById('presetWorkshopView')?.classList?.remove('hidden');
-  document.getElementById('btnOpenWorkshop')?.classList?.add('active');
+  document.getElementById('btnOpenWorkshop')?.classList?.add('active'); document.body?.classList?.add('pw-open');
   renderPresetWorkshop();
   if (_pwState.view === 'editor' && _pwState.newTaskPicked) _pwScheduleLiveHudPreview(true);
   syncLayoutStickyOffsets();
@@ -1126,7 +1127,7 @@ export function openPresetWorkshop(preferredTask = '', entryView = 'list') {
 export function closePresetWorkshop(opts = {}) {
   _pwState.open = false;
   document.getElementById('presetWorkshopView')?.classList?.add('hidden');
-  document.getElementById('btnOpenWorkshop')?.classList?.remove('active');
+  document.getElementById('btnOpenWorkshop')?.classList?.remove('active'); document.body?.classList?.remove('pw-open');
   if (!opts.skipRestoreView) {
     document.getElementById('beginnerView')?.classList?.toggle('hidden', store.mode !== 'beginner');
     document.getElementById('proView')?.classList?.toggle('hidden', store.mode !== 'pro');
@@ -1520,6 +1521,15 @@ export function pwExportRecipeById(id) {
   toast(`已导出：${safeName}.tela-preset.json`);
 }
 
+export function pwExportMyBundle() {
+  const saved = _pwGetRecipes().filter(r => !r.builtin);
+  if (!saved.length) return toast('当前暂无自建配置，请点击任意卡片上的「📤 导出」导出单份配置');
+  if (saved.length === 1) return pwExportRecipeById(saved[0].id);
+  const stamp = new Date().toISOString().slice(0, 10);
+  _pwDownloadJsonFile(`tela_my_presets_${stamp}.tela-presets-bundle.json`, { schema_version: 2, bundle: true, exported_at: new Date().toISOString().slice(0, 16).replace('T', ' '), count: saved.length, recipes: saved.map(r => ({ schema_version: 2, ...r })) });
+  toast(`已打包导出全部 ${saved.length} 套我的配置`);
+}
+
 /* --- Universal Importer (Tela Preset v2 + ComfyUI JSON) --- */
 
 export function pwOpenUniversalImporter(preferredTask = '') {
@@ -1541,6 +1551,12 @@ export function pwHandleImportFile(ev) { const f = ev.target?.files?.[0]; if (f)
 
 async function _pwParseRawImportText(raw, fallbackName = '导入配置') {
   const parsed = JSON.parse(raw);
+  if (parsed && typeof parsed === 'object' && parsed.bundle && Array.isArray(parsed.recipes) && parsed.recipes.length) {
+    const items = parsed.recipes.filter(x => x && typeof x === 'object' && (x.params || x.slots));
+    if (!items.length) throw new Error('配置合集内无有效配置项');
+    const bodies = items.map((it, idx) => { _pwHydrateFromRecipe(it); const c = _pwCompileToV2Payload(); return { name: String(it.name || `${fallbackName} #${idx + 1}`).trim(), desc: String(it.desc || '导入的配置合集'), author: String(it.author || '').trim(), origin: it.origin || 'imported', badge: '导入合集', source: 'tela_preset_v2', schema_version: 2, target_task: c.target_task, recommended_vram_gb: it.recommended_vram_gb || c.recommended_vram_gb, required_models: Array.isArray(it.required_models) ? it.required_models : c.required_models, scene_tags: Array.isArray(it.scene_tags) ? it.scene_tags : ['导入配置'], slots: c.slots, params: c.params }; });
+    return { kindLabel: `Tela 配置合集 (${bodies.length} 套)`, highlights: bodies.slice(0, 6).map(b => `${b.name} (${b.target_task.toUpperCase()})`), saveBody: bodies[0], bundleBodies: bodies };
+  }
   if (parsed && typeof parsed === 'object' && (parsed.schema_version || (parsed.params && parsed.name))) {
     _pwHydrateFromRecipe(parsed);
     const compiled = _pwCompileToV2Payload(), pi = pwPluginInfo(compiled.slots);
@@ -1576,6 +1592,14 @@ export async function pwParseImportTextarea() {
 export async function pwCommitUniversalImport() {
   if (!_pwState.importDraft?.saveBody) return;
   try {
+    if (Array.isArray(_pwState.importDraft.bundleBodies) && _pwState.importDraft.bundleBodies.length > 1) {
+      let lastRes = null;
+      for (const body of _pwState.importDraft.bundleBodies) lastRes = await callApiJson('/api/recipes', { method: 'POST', body: JSON.stringify(body) });
+      store.recipes = lastRes?.recipes || store.recipes; globalThis.recipes = store.recipes;
+      pwCloseImportModal(); renderRecipePills(); invokeAction('renderBeginnerPresetDocks'); pwSyncProPresetBars();
+      if (_pwState.open) renderPresetWorkshop();
+      return toast(`已批量导入 ${_pwState.importDraft.bundleBodies.length} 套配置到「我的配置」`);
+    }
     const res = await callApiJson('/api/recipes', { method: 'POST', body: JSON.stringify(_pwState.importDraft.saveBody) });
     store.recipes = res.recipes || []; globalThis.recipes = store.recipes;
     const rec = res.recipe; _pwState.activeSavedId = rec?.id || '';
@@ -1747,32 +1771,18 @@ export function pwApplyPresetToPro(tk, val) {
   const [kind, id] = String(val || '').split(':');
   const src = kind === 'saved' ? _pwGetRecipes().find(r => r.id === id) : _pwAllBuiltinTemplates().find(c => c.id === id);
   if (!src) return;
-  _pwState.returnMode = 'pro';
-  _pwHydrateFromRecipe(src);
-  _pwState.activeSavedId = kind === 'saved' ? src.id : '';
-  _pwState.activeSceneId = kind === 'builtin' ? src.id : '';
+  _pwState.returnMode = 'pro'; _pwHydrateFromRecipe(src);
+  _pwState.activeSavedId = kind === 'saved' ? src.id : ''; _pwState.activeSceneId = kind === 'builtin' ? src.id : '';
   _pwState.editorTitle = src.name || src.title || '';
   return pwApplyAndGo();
 }
 
-export function initPresetWorkshop() {
-  _pwEnsureGlobalModals();
-  pwSyncProPresetBars();
-}
+export function initPresetWorkshop() { _pwEnsureGlobalModals(); pwSyncProPresetBars(); }
 
 registerActions({
-  openPresetWorkshop, closePresetWorkshop, togglePresetWorkshop, renderPresetWorkshop, initPresetWorkshop,
-  pwSelectSlot, pwSetListFilter, pwSetListSubFilter, pwToggleAdvFold, pwStartNewPreset, pwPickNewTask, pwBackToList,
-  pwSyncProPresetBars, pwApplyPresetToPro,
-  pwEditPresetFromList, pwDuplicatePreset, pwUsePresetFromList, pwPickCardVariant, pwToggleCardPlugin, pwSetEditorTitle, pwQuickSaveFromEditor, pwAutoTuneForGpu,
-  pwSetTargetTask, pwMountPart, pwEjectSlot, pwUpdateField,
-  pwAddExtraLora, pwUpdateExtraLora, pwRemoveExtraLora, pwToggleBonusDock, pwToggleBonus, pwToggleAllowVariants,
-  pwOnPartDragStart, pwOnSlotDragOver, pwOnSlotDragLeave, pwOnSlotDrop, pwApplyPreviewFix,
-  pwOpenProCaptureModal, pwOpenSaveModal, pwCloseSaveModal, pwConfirmSavePreset,
-  pwOpenUniversalImporter, pwCloseImportModal, pwOnModalImportDragOver, pwOnModalImportDragLeave, pwOnModalImportDrop,
-  pwParseImportTextarea, pwCommitUniversalImport,
-  pwToggleDefaultRecipe, pwDeleteSavedRecipe,
-  pwExportCurrentJson, pwExportRecipeById, pwTriggerImportPick,
-  pwHandleImportFile,
-  pwApplyAndGo,
+  openPresetWorkshop, closePresetWorkshop, togglePresetWorkshop, renderPresetWorkshop, initPresetWorkshop, pwSelectSlot, pwSetListFilter, pwSetListSubFilter, pwToggleAdvFold, pwStartNewPreset, pwPickNewTask, pwBackToList, pwSyncProPresetBars, pwApplyPresetToPro,
+  pwEditPresetFromList, pwDuplicatePreset, pwUsePresetFromList, pwPickCardVariant, pwToggleCardPlugin, pwSetEditorTitle, pwQuickSaveFromEditor, pwAutoTuneForGpu, pwSetTargetTask, pwMountPart, pwEjectSlot, pwUpdateField,
+  pwAddExtraLora, pwUpdateExtraLora, pwRemoveExtraLora, pwToggleBonusDock, pwToggleBonus, pwToggleAllowVariants, pwOnPartDragStart, pwOnSlotDragOver, pwOnSlotDragLeave, pwOnSlotDrop, pwApplyPreviewFix,
+  pwOpenProCaptureModal, pwOpenSaveModal, pwCloseSaveModal, pwConfirmSavePreset, pwOpenUniversalImporter, pwCloseImportModal, pwOnModalImportDragOver, pwOnModalImportDragLeave, pwOnModalImportDrop,
+  pwParseImportTextarea, pwCommitUniversalImport, pwToggleDefaultRecipe, pwDeleteSavedRecipe, pwExportCurrentJson, pwExportRecipeById, pwExportMyBundle, pwTriggerImportPick, pwHandleImportFile, pwApplyAndGo,
 });

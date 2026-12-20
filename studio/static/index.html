@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
 <link rel="icon" type="image/svg+xml" href="/static/favicon.svg" />
 <link rel="alternate icon" href="/favicon.ico" />
-<title>Tela Studio v0.5.6</title>
+<title>Tela Studio v0.5.7</title>
 <script data-theme-init>
 (() => {
   try {
@@ -15,11 +15,11 @@
   } catch {}
 })();
 </script>
-<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.6" />
-<link rel="stylesheet" href="/static/css/components.css?v=0.5.6" />
-<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.6" />
-<link rel="stylesheet" href="/static/css/preset-workshop.css?v=0.5.6" />
-<link rel="stylesheet" href="/static/i18n.css?v=0.5.6" />
+<link rel="stylesheet" href="/static/css/base-layout.css?v=0.5.7" />
+<link rel="stylesheet" href="/static/css/components.css?v=0.5.7" />
+<link rel="stylesheet" href="/static/css/modals-workspaces.css?v=0.5.7" />
+<link rel="stylesheet" href="/static/css/preset-workshop.css?v=0.5.7" />
+<link rel="stylesheet" href="/static/i18n.css?v=0.5.7" />
 <script data-compat-init>
 (() => {
   if (typeof Object.hasOwn !== 'function') {
@@ -73,7 +73,7 @@
   }
 })();
 </script>
-<script src="/static/i18n.js?v=0.5.6"></script>
+<script src="/static/i18n.js?v=0.5.7"></script>
 </head>
 <body>
 
@@ -81,9 +81,9 @@
 <header class="topbar">
   <div class="top-l">
     <div class="logo">T</div>
-    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.6</button></span>
+    <span class="brand">Tela Studio <button type="button" class="ver-tag mono" id="verTag" title="检查版本更新与最佳兼容 Tela 引擎" onclick="openModal('updateModal')">v0.5.7</button></span>
     <button type="button" class="upd-pill hidden" id="topUpdPill" title="查看新版本更新详情" onclick="openModal('updateModal')"></button>
-    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.6" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
+    <button type="button" class="ver-tag official-pill" id="topOfficialBadge" title="查看原作者正版免费声明与防倒卖退款说明" onclick="openOfficialNoticeModal()"><img src="/static/assets/author_avatar.png?v=0.5.7" alt="" class="official-pill-avatar" id="topOfficialAvatar" /><span id="topOfficialBadgeText">免费正版 · panxxpan</span></button>
     <div class="language-switch" role="group" aria-label="Language / 语言" data-i18n-skip>
       <button type="button" data-language="zh-CN" lang="zh-CN" title="简体中文" aria-pressed="true" onclick="I18n.setLanguage('zh-CN')">简体</button>
       <span aria-hidden="true">|</span>
@@ -110,9 +110,10 @@
       <button class="mode-btn" id="btn-pro" onclick="setMode('pro', true)">专业模式</button>
     </div>
     <button type="button" class="btn" id="btnTaskDrawer" onclick="openTaskDrawer('queue')">任务队列<span class="q-badge idle mono" id="taskDrawerBadge" data-i18n-skip>0</span></button>
-    <button type="button" class="btn btn-workshop-top" id="btnOpenWorkshop" title="打开配置中心：统一管理全部配置并查看本机能不能稳跑" onclick="togglePresetWorkshop()">
+    <button type="button" class="btn btn-workshop-top" id="btnOpenWorkshop" title="打开配置中心（实验模式）：统一管理全部配置、导入导出并查看本机能不能稳跑" onclick="togglePresetWorkshop()">
       <span data-i18n-skip>⚡</span>
       <span>配置中心</span>
+      <span class="exp-pill">实验</span>
     </button>
     <button type="button" class="btn btn-canvas-exp" id="btnOpenCanvas" title="打开无限画布（实验性测试模块 · Beta）" onclick="openExperimentalCanvas()">
       <span data-i18n-skip>∞</span>
@@ -257,6 +258,7 @@
         <div class="step-hd" style="margin-bottom:0;">
           <div class="step-t"><span class="step-n" id="bSwapPromptStepNum">03</span><span id="bSwapStep2Title">告诉 AI 怎么换（可选）</span></div>
           <div style="display:flex;gap:5px;align-items:center;">
+            <button type="button" class="btn btn-sm" onclick="unloadLocalLlmVram(this)" title="释放本地大模型（LM Studio / Ollama）占用的显存与内存">🧹 释显存</button>
             <button type="button" class="btn btn-sm btn-blue" id="bSwapWatchPromptBtn" onclick="bwWatchSwapPrompt(this)">AI 看片写词</button>
           </div>
         </div>
@@ -560,6 +562,7 @@
         <div class="step-hd">
           <div class="step-t"><span class="step-n" id="bVidPromptStepNum">1</span>描述你想生成的画面和声音</div>
           <div style="display:flex;gap:5px;align-items:center;">
+            <button type="button" class="btn btn-sm" onclick="unloadLocalLlmVram(this)" title="释放本地大模型（LM Studio / Ollama）占用的显存与内存">🧹 释显存</button>
             <button class="btn btn-sm btn-blue" onclick="aiVideoPrompt(this)">AI 帮我写</button>
           </div>
         </div>
@@ -1132,6 +1135,7 @@
             <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('video')">提示词参考</button>
             <button class="btn btn-sm" onclick="insertCutSymbol()" title="插入 || 分窗符：仅在需要分段接力生成时使用；不加 || 默认整段一次直出">+ ||</button>
             <button class="btn btn-sm" onclick="fillVidTemplate()">官方模板</button>
+            <button type="button" class="btn btn-sm" onclick="unloadLocalLlmVram(this)" title="释放本地大模型（LM Studio / Ollama）占用的显存与内存">🧹 释显存</button>
             <button class="btn btn-sm btn-blue" onclick="aiVideoPrompt(this)">AI 写词 / 扩写</button>
           </div>
         </div>
@@ -1953,6 +1957,7 @@
               <div style="display:flex;gap:5px;align-items:center;flex-wrap:wrap;">
                 <button type="button" class="btn btn-sm" onclick="openPromptGuideModal('swap')">提示词参考</button>
                 <button type="button" class="btn btn-sm" id="psFillTplBtn" onclick="fillSwapTemplate()">结构模板</button>
+                <button type="button" class="btn btn-sm" onclick="unloadLocalLlmVram(this)" title="释放本地大模型（LM Studio / Ollama）占用的显存与内存">🧹 释显存</button>
                 <button type="button" class="btn btn-sm btn-blue" id="psWatchPromptBtn" onclick="aiWatchSwapPrompt(this)">AI 看片写词</button>
                 <button type="button" class="btn btn-sm btn-blue" id="psPolishBtn" onclick="aiPolishSwap(this)">AI 写词 / 扩写</button>
                 <button type="button" class="btn btn-sm" id="psResetPromptBtn" onclick="resetSwapCustomPrompt()">重置为自动拼接</button>
@@ -3514,10 +3519,18 @@
             </div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;">
-            <label style="font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;cursor:pointer;">
-              <input type="checkbox" id="cfgLlmAuto" checked /> 上传换人素材后自动触发 AI 识别
-            </label>
-            <button class="btn btn-sm btn-blue" onclick="testLlmConn(this)">测试连通性</button>
+            <div style="display:flex;flex-direction:column;gap:5px;">
+              <label style="font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="cfgLlmAuto" checked /> 上传换人素材后自动触发 AI 识别
+              </label>
+              <label style="font-size:12px;color:var(--ink-2);display:flex;align-items:center;gap:6px;cursor:pointer;">
+                <input type="checkbox" id="cfgLlmAutoUnload" /> AI 写词/看图后自动卸载本地大模型释放显存（LM Studio / Ollama）
+              </label>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;align-items:center;">
+              <button type="button" class="btn btn-sm" onclick="unloadLocalLlmVram(this)" title="立即卸载 Ollama / LM Studio 占用的显存，防止 Tela 显存不足">🧹 释放模型显存</button>
+              <button class="btn btn-sm btn-blue" onclick="testLlmConn(this)">测试连通性</button>
+            </div>
           </div>
           <div class="sub" id="cfgLlmStatus"></div>
         </div>
@@ -3602,14 +3615,14 @@
       <!-- Tab 5: About Tela Studio -->
       <div class="cfg-pane hidden" id="cfgPane-about">
         <div class="official-profile-card">
-          <img src="/static/assets/author_avatar.png?v=0.5.6" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
+          <img src="/static/assets/author_avatar.png?v=0.5.7" alt="Shawll (panxxpan)" class="official-avatar" id="aboutAuthorAvatar" data-i18n-skip />
           <div class="official-profile-main">
             <div class="official-profile-head">
               <strong class="mono official-author-name" id="aboutAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
               <span class="badge b-blue">原作者 · 永久免费开源</span>
             </div>
             <div class="about-ver-row">
-              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.6 · Best Engine: tela v0.5.25</span>
+              <span class="mono sub" id="aboutVerLine" data-i18n-skip>Tela Studio v0.5.7 · Best Engine: tela v0.5.25</span>
               <span class="badge b-green" id="aboutIntegrityBadge">✓ 校验通过</span>
             </div>
             <div class="official-social-links">
@@ -3778,7 +3791,7 @@
           <button type="button" class="btn btn-sm" id="btnCheckUpdate" onclick="checkStudioUpdate(true)">立即检查</button>
         </div>
         <div class="upd-ver-row">
-          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.6</code></span>
+          <span>当前版本 <code class="mono" id="updCurVer" data-i18n-skip>v0.5.7</code></span>
           <span>最新版本 <code class="mono" id="updLatVer" data-i18n-skip>--</code></span>
           <span class="sub mono" id="updCheckTime"></span>
         </div>
@@ -4102,7 +4115,7 @@
     </div>
     <div class="modal-b" style="gap:12px;">
       <div class="official-profile-card">
-        <img src="/static/assets/author_avatar.png?v=0.5.6" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
+        <img src="/static/assets/author_avatar.png?v=0.5.7" alt="Shawll (panxxpan)" class="official-avatar" id="officialAuthorAvatar" data-i18n-skip />
         <div class="official-profile-main">
           <div class="official-profile-head">
             <strong class="mono official-author-name" id="officialAuthorName" data-i18n-skip>Shawll (panxxpan)</strong>
@@ -4171,7 +4184,7 @@
 
       <div class="alarm-refund-card">
         <div class="alarm-author-row">
-          <img src="/static/assets/author_avatar.png?v=0.5.6" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
+          <img src="/static/assets/author_avatar.png?v=0.5.7" alt="Shawll (panxxpan)" class="alarm-avatar" id="alarmAuthorAvatar" data-i18n-skip />
           <div class="alarm-author-meta">
             <div>本软件 Tela Studio 由原作者 <strong class="mono" data-i18n-skip>Shawll (panxxpan)</strong> 永久免费开源发布</div>
             <div class="official-social-links">
@@ -4259,6 +4272,6 @@
   }
 }
 </script>
-<script type="module" src="/static/js/main.js?v=0.5.6"></script>
+<script type="module" src="/static/js/main.js?v=0.5.7"></script>
 </body>
 </html>

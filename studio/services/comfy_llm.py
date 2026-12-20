@@ -57,6 +57,7 @@ from studio.services.local_ai_agent import (
     normalize_llm_provider,
     resolve_local_ai_agent,
     run_local_agent_chat,
+    unload_local_llm_models,
 )
 
 
@@ -511,19 +512,26 @@ def _invoke_llm_chat(
     req_mod = app_attr("requests", requests)
     timeout_exc = getattr(getattr(req_mod, "exceptions", None), "Timeout", requests.exceptions.Timeout)
     try:
-        resp = post_fn(url, headers=headers, payload=payload, timeout=timeout)
-    except timeout_exc as exc:
-        raise HTTPException(status_code=504, detail=timeout_detail) from exc
-    except Exception as exc:
-        raise HTTPException(status_code=502, detail=f"{conn_error_prefix}{exc}") from exc
-    if not resp.ok:
-        if use_vision_error:
-            raise _vision_error(resp, model_name)
-        raise HTTPException(
-            status_code=502,
-            detail=f"大模型接口返回错误 ({resp.status_code}): {resp.text[:160]}",
-        )
-    return _extract_llm_content(resp.json()), model_name
+        try:
+            resp = post_fn(url, headers=headers, payload=payload, timeout=timeout)
+        except timeout_exc as exc:
+            raise HTTPException(status_code=504, detail=timeout_detail) from exc
+        except Exception as exc:
+            raise HTTPException(status_code=502, detail=f"{conn_error_prefix}{exc}") from exc
+        if not resp.ok:
+            if use_vision_error:
+                raise _vision_error(resp, model_name)
+            raise HTTPException(
+                status_code=502,
+                detail=f"大模型接口返回错误 ({resp.status_code}): {resp.text[:160]}",
+            )
+        return _extract_llm_content(resp.json()), model_name
+    finally:
+        if cfg.get("llm_auto_unload") and _llm_is_local(cfg.get("llm_api_base", "")):
+            try:
+                app_attr("unload_local_llm_models", unload_local_llm_models)(cfg, model_hint=model_name)
+            except Exception:
+                pass
 
 
 def _llm_chat_url(base_url: str) -> str:
@@ -1476,6 +1484,11 @@ def run_llm_local_agents(force: bool = False) -> dict[str, Any]:
     return app_attr("discover_local_ai_agents", discover_local_ai_agents)(force=force)
 
 
+def run_llm_unload_local() -> dict[str, Any]:
+    cfg = app_attr("load_config", load_config)()
+    return app_attr("unload_local_llm_models", unload_local_llm_models)(cfg, model_hint=str(cfg.get("llm_model") or ""))
+
+
 def run_llm_test(req: LlmTestReq) -> dict[str, Any]:
     cfg = app_attr("load_config", load_config)()
     provider = normalize_llm_provider(req.llm_provider or cfg.get("llm_provider"))
@@ -2029,6 +2042,7 @@ __all__ = [
     "run_llm_local_agents",
     "run_llm_models",
     "run_llm_test",
+    "run_llm_unload_local",
     "run_polish_prompt",
     "run_swap_watch_prompt",
 ]

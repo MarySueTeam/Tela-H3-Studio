@@ -21,11 +21,17 @@
   border-color: #D97706;
   color: #92400E;
 }
-.btn-workshop-top.active {
-  background: linear-gradient(135deg, #F59E0B, #06B6D4);
-  border-color: #D97706;
+.btn-workshop-top.active,
+.btn-workshop-top.active:hover:not(:disabled) {
+  background: linear-gradient(135deg, #D97706, #0891B2);
+  border-color: #B45309;
   color: #FFFFFF;
-  box-shadow: 0 2px 12px rgba(245, 158, 11, 0.32);
+  box-shadow: 0 2px 12px rgba(217, 119, 6, 0.34);
+}
+.btn-workshop-top.active .exp-pill {
+  background: rgba(15, 23, 42, 0.28);
+  border-color: rgba(255, 255, 255, 0.55);
+  color: #FFFFFF;
 }
 html[data-theme="dark"] .btn-workshop-top {
   background: linear-gradient(135deg, rgba(245, 158, 11, 0.18), rgba(6, 182, 212, 0.18));
@@ -82,6 +88,8 @@ html[data-theme="dark"] .btn-go-workshop:hover {
 @media (max-width: 1380px) {
   .btn-workshop-top { padding: 4px 6px; font-size: 11px; gap: 3px; }
 }
+
+body.pw-open #hwDock { display: none !important; }
 
 /* --- Main Full-Screen Container --- */
 .pw-page {
@@ -3724,3 +3732,11 @@ html[data-theme="dark"] .bw-list-cap.is-official { color: #BAE6FD; }
 @media (max-width: 640px) {
   .pw-zone-official .pw-card-grid { grid-template-columns: 1fr; }
 }
+.pw-head-title { display: inline-flex; align-items: center; gap: 7px; flex-wrap: wrap; }
+.pw-exp-tag {
+  display: inline-flex; align-items: center; padding: 1px 7px; border-radius: 99px;
+  font-size: 11px; font-weight: 800; letter-spacing: 0.02em;
+  background: rgba(245, 158, 11, 0.16); border: 1px solid rgba(245, 158, 11, 0.45); color: #B45309;
+}
+html[data-theme="dark"] .pw-exp-tag { background: rgba(245, 158, 11, 0.22); color: #FCD34D; }
+.pw-cfg-exp { flex: 0 0 auto; padding: 3px 7px !important; }

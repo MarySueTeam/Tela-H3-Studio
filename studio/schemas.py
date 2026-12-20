@@ -213,6 +213,7 @@ class SettingsReq(MigratedModel):
     clear_llm_key: bool = False
     llm_model: str | None = None
     llm_auto_analyze: bool | None = None
+    llm_auto_unload: bool | None = None
     auto_check_update: bool | None = None
     update_mirror: str | None = None
     model_download_source: str | None = None

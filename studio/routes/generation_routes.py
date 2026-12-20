@@ -37,6 +37,7 @@ from studio.services.comfy_llm import (
     run_llm_local_agents,
     run_llm_models,
     run_llm_test,
+    run_llm_unload_local,
     run_polish_prompt,
     run_swap_watch_prompt,
 )
@@ -251,6 +252,11 @@ def api_swap_watch_prompt(req: SwapWatchReq) -> dict[str, Any]:
 @router.get("/api/llm/local-agents")
 def api_llm_local_agents(force: bool = False) -> dict[str, Any]:
     return run_llm_local_agents(force=force)
+
+
+@router.post("/api/llm/unload-local")
+def api_llm_unload_local() -> dict[str, Any]:
+    return run_llm_unload_local()
 
 
 @router.post("/api/llm/test")

@@ -1728,6 +1728,8 @@ def save_settings_service(req: SettingsReq) -> dict[str, Any]:
         cfg["llm_model"] = req.llm_model.strip()
     if req.llm_auto_analyze is not None:
         cfg["llm_auto_analyze"] = bool(req.llm_auto_analyze)
+    if req.llm_auto_unload is not None:
+        cfg["llm_auto_unload"] = bool(req.llm_auto_unload)
     if req.auto_check_update is not None:
         cfg["auto_check_update"] = bool(req.auto_check_update)
     if req.update_mirror is not None:

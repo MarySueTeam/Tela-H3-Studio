@@ -754,14 +754,21 @@ def run_local_agent_chat(
     display_label = f"{agent['name']} ({model_override})" if model_override else agent["name"]
 
     if agent["kind"] == "http":
-        return _run_http_agent_chat(
-            agent,
-            model_override=model_override,
-            messages=messages,
-            temperature=temperature,
-            max_tokens=max_tokens,
-            timeout=timeout,
-        )
+        try:
+            return _run_http_agent_chat(
+                agent,
+                model_override=model_override,
+                messages=messages,
+                temperature=temperature,
+                max_tokens=max_tokens,
+                timeout=timeout,
+            )
+        finally:
+            if cfg.get("llm_auto_unload") and agent.get("id") in ("ollama", "lmstudio"):
+                try:
+                    unload_local_llm_models(cfg, model_hint=model_override)
+                except Exception:
+                    pass
 
     prompt_text, images = _extract_prompt_and_images(messages)
     exe = agent["path"]
@@ -907,6 +914,134 @@ def run_local_agent_chat(
     return reply, display_label
 
 
+def _find_lms_cli() -> str:
+    hit = shutil.which("lms")
+    if hit:
+        return hit
+    home = Path.home()
+    local_app = Path(os.environ.get("LOCALAPPDATA") or "")
+    for cand in (
+        home / ".lmstudio" / "bin" / ("lms.exe" if os.name == "nt" else "lms"),
+        home / ".cache" / "lm-studio" / "bin" / ("lms.exe" if os.name == "nt" else "lms"),
+        local_app / "LM-Studio" / "resources" / "app" / ".webpack" / "lms.exe",
+    ):
+        try:
+            if cand.is_file():
+                return str(cand)
+        except OSError:
+            pass
+    return ""
+
+
+def _origin_from_base_url(base_url: str, fallback: str) -> str:
+    s = str(base_url or "").strip().rstrip("/")
+    if not s:
+        return fallback
+    m = re.match(r"^(https?://[^/]+)", s, re.I)
+    return m.group(1) if m else fallback
+
+
+def unload_local_llm_models(cfg: dict[str, Any] | None = None, *, model_hint: str = "") -> dict[str, Any]:
+    """Unloads resident local LLM models from Ollama and LM Studio to free GPU VRAM/RAM for Tela."""
+    cfg_map = cfg if isinstance(cfg, dict) else {}
+    req_mod = app_attr("requests", requests)
+    unloaded: list[str] = []
+    backends: list[str] = []
+
+    raw_base = str(cfg_map.get("llm_api_base") or "").strip()
+    ollama_roots = ["http://127.0.0.1:11434"]
+    lmstudio_roots = ["http://127.0.0.1:1234"]
+    if raw_base:
+        orig = _origin_from_base_url(raw_base, "")
+        if orig and ("11434" in orig or "ollama" in orig.lower()) and orig not in ollama_roots:
+            ollama_roots.insert(0, orig)
+        elif orig and ("1234" in orig or "lmstudio" in orig.lower()) and orig not in lmstudio_roots:
+            lmstudio_roots.insert(0, orig)
+
+    # 1. Ollama: GET /api/ps -> POST /api/generate with keep_alive=0
+    for root in ollama_roots:
+        try:
+            r_ps = req_mod.get(f"{root}/api/ps", timeout=1.5)
+            if not getattr(r_ps, "ok", False):
+                continue
+            ps_data = r_ps.json() or {}
+            running = [
+                str(m.get("name") or m.get("model") or "").strip()
+                for m in (ps_data.get("models") or [])
+                if isinstance(m, dict)
+            ]
+            targets = [m for m in running if m]
+            if not targets and model_hint:
+                targets = [model_hint]
+            for mname in targets:
+                try:
+                    ru = req_mod.post(
+                        f"{root}/api/generate",
+                        json={"model": mname, "prompt": "", "keep_alive": 0},
+                        timeout=4.0,
+                    )
+                    if getattr(ru, "ok", False):
+                        unloaded.append(f"Ollama:{mname}")
+                except Exception:
+                    pass
+            if targets:
+                backends.append("Ollama")
+            break
+        except Exception:
+            continue
+
+    # 2. LM Studio: prefer `lms unload --all`, then fallback to REST v1 /api/v1/models/unload
+    lms_done = False
+    lms_cli = _find_lms_cli()
+    if lms_cli:
+        try:
+            kwargs: dict[str, Any] = {"capture_output": True, "text": True, "timeout": 6}
+            if os.name == "nt":
+                kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0x08000000)
+            proc = subprocess.run([lms_cli, "unload", "--all"], **kwargs)
+            if proc.returncode == 0:
+                lms_done = True
+                backends.append("LM Studio")
+                out_txt = (proc.stdout or proc.stderr or "").strip()
+                if "no models" not in out_txt.lower():
+                    unloaded.append("LM Studio (all)")
+        except Exception:
+            pass
+
+    if not lms_done:
+        for root in lmstudio_roots:
+            try:
+                r_lm = req_mod.get(f"{root}/api/v0/models", timeout=1.5)
+                if not getattr(r_lm, "ok", False):
+                    continue
+                lm_data = r_lm.json() or {}
+                loaded_ids = [
+                    str(m.get("id") or "").strip()
+                    for m in (lm_data.get("data") or [])
+                    if isinstance(m, dict) and str(m.get("state") or "").lower() == "loaded"
+                ]
+                for mid in loaded_ids:
+                    try:
+                        ru = req_mod.post(f"{root}/api/v1/models/unload", json={"instance_id": mid}, timeout=4.0)
+                        if getattr(ru, "ok", False):
+                            unloaded.append(f"LM Studio:{mid}")
+                    except Exception:
+                        pass
+                if loaded_ids:
+                    backends.append("LM Studio")
+                break
+            except Exception:
+                continue
+
+    if unloaded:
+        msg = f"已释放本地大模型显存（{', '.join(unloaded)}）"
+    elif backends:
+        msg = f"已通知 {' / '.join(backends)} 释放显存（当前无常驻模型）"
+    else:
+        msg = "未检测到正在占用显存的 Ollama / LM Studio 模型"
+    return {"ok": True, "unloaded": unloaded, "backends": backends, "message": msg}
+
+
 __all__ = [
     "LOCAL_AGENT_IDS",
     "discover_local_ai_agents",
@@ -916,4 +1051,5 @@ __all__ = [
     "normalize_local_agent_id",
     "resolve_local_ai_agent",
     "run_local_agent_chat",
+    "unload_local_llm_models",
 ]
