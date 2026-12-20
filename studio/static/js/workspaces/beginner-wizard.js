@@ -453,9 +453,8 @@ export function renderBeginnerPresetDocks() {
               <span class="bw-gpu-tag">${esc(gpu.badge.split('·')[0].trim())}</span>
             </div>
             ${groups.length ? `<div class="bw-cat-pills"><button type="button" class="pw-subfilter-pill ${cf === 'all' ? 'active' : ''}" onclick="bwSetCatFilter('${t}','all')">全部分类</button>${groups.map(g => `<button type="button" class="pw-subfilter-pill ${cf === g.id ? 'active' : ''}" onclick="bwSetCatFilter('${t}','${esc(g.id)}')">${esc(g.label)}</button>`).join('')}</div>` : ''}
-            ${visCustoms.length ? `<div class="bw-list-cap">📁 我的配置 (${visCustoms.length})</div><div class="bw-card-grid">${visCustoms.map(r => _bwRenderPresetCard(t, r, true, gpu)).join('')}</div>` : ''}
-            <div class="bw-list-cap">✨ 官方推荐方案 (${visBuiltins.length})</div>
-            <div class="bw-card-grid">${visBuiltins.map(c => _bwRenderPresetCard(t, c, false, gpu)).join('')}</div>
+            ${visCustoms.length ? `<div class="bw-zone-box bw-zone-mine"><div class="bw-list-cap is-mine">📁 我的配置 (${visCustoms.length})</div><div class="bw-card-grid">${visCustoms.map(r => _bwRenderPresetCard(t, r, true, gpu)).join('')}</div></div>` : ''}
+            <div class="bw-zone-box bw-zone-official"><div class="bw-list-cap is-official">✨ 官方推荐方案 (${visBuiltins.length})</div><div class="bw-card-grid">${visBuiltins.map(c => _bwRenderPresetCard(t, c, false, gpu)).join('')}</div></div>
             <div class="bw-choose-foot">
               <div class="bw-manual-strip">
                 <div class="bw-manual-txt">

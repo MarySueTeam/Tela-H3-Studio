@@ -3472,3 +3472,255 @@ html[data-theme="dark"] .bw-sp-step { color: #6EE7B7; background: rgba(16, 185, 
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
 .bw-ctx-ops { display: flex; align-items: center; gap: 6px; flex-shrink: 0; }
+
+/* ============================================================================
+ * Config Center v2.2: Compact Dual-Zone Color Split & Underlying Accel Panel
+ * ========================================================================== */
+.pw-dual-layout {
+  display: grid;
+  grid-template-columns: minmax(270px, 330px) minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+.pw-zone-panel {
+  border-radius: 14px;
+  padding: 12px 13px;
+  gap: 10px;
+}
+.pw-zone-mine {
+  background: rgba(139, 92, 246, 0.055);
+  border: 1.5px solid rgba(139, 92, 246, 0.30);
+}
+.pw-zone-official {
+  background: rgba(14, 165, 233, 0.045);
+  border: 1.5px solid rgba(14, 165, 233, 0.28);
+}
+html[data-theme="dark"] .pw-zone-mine {
+  background: rgba(139, 92, 246, 0.11);
+  border-color: rgba(167, 139, 250, 0.34);
+}
+html[data-theme="dark"] .pw-zone-official {
+  background: rgba(14, 165, 233, 0.09);
+  border-color: rgba(56, 189, 248, 0.30);
+}
+.pw-zone-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  padding-bottom: 8px;
+  border-bottom: 1px dashed var(--line);
+}
+.pw-zone-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 10px;
+  border-radius: 99px;
+  font-size: 12.5px;
+  font-weight: 800;
+  white-space: nowrap;
+}
+.pw-zone-badge.is-mine {
+  background: rgba(139, 92, 246, 0.16);
+  border: 1px solid rgba(139, 92, 246, 0.42);
+  color: #6D28D9;
+}
+.pw-zone-badge.is-official {
+  background: rgba(14, 165, 233, 0.15);
+  border: 1px solid rgba(14, 165, 233, 0.42);
+  color: #0369A1;
+}
+html[data-theme="dark"] .pw-zone-badge.is-mine { color: #DDD6FE; background: rgba(139, 92, 246, 0.28); }
+html[data-theme="dark"] .pw-zone-badge.is-official { color: #BAE6FD; background: rgba(14, 165, 233, 0.25); }
+
+.pw-mine-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.pw-zone-official .pw-card-grid {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 8px;
+}
+.pw-cat-inline {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  border-radius: 6px;
+  font-size: 10px;
+  font-weight: 700;
+  background: rgba(14, 165, 233, 0.12);
+  border: 1px solid rgba(14, 165, 233, 0.28);
+  color: #0369A1;
+  white-space: nowrap;
+}
+html[data-theme="dark"] .pw-cat-inline {
+  background: rgba(14, 165, 233, 0.22);
+  color: #BAE6FD;
+}
+.pw-cat-active-hint {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #0369A1;
+  padding: 5px 9px;
+  border-radius: 8px;
+  background: rgba(14, 165, 233, 0.10);
+}
+html[data-theme="dark"] .pw-cat-active-hint { color: #BAE6FD; }
+
+/* Compact Header & Config Cards */
+.pw-center-head { padding: 11px 14px; gap: 8px; }
+.pw-cfg-card {
+  gap: 4px;
+  padding: 9px 10px 8px;
+  border-radius: 10px;
+}
+.pw-cfg-card.is-mine {
+  border-left: 3px solid #8B5CF6;
+}
+.pw-cfg-card.is-official {
+  border-left: 3px solid #0EA5E9;
+}
+.pw-cfg-top { gap: 6px; }
+.pw-cfg-top .pw-cfg-title { font-size: 12.5px; line-height: 1.25; }
+.pw-cfg-card .pw-health-pill { padding: 1px 6px; font-size: 10px; }
+.pw-cfg-desc {
+  font-size: 11px;
+  line-height: 1.32;
+  -webkit-line-clamp: 1;
+}
+.pw-card-controls {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  flex-wrap: wrap;
+}
+.pw-card-controls .pw-var-pill {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  border-radius: 6px;
+}
+.pw-card-controls .pw-plug-chk {
+  padding: 1px 6px;
+  font-size: 10.5px;
+  border-radius: 6px;
+  gap: 3px;
+}
+.pw-card-controls .pw-plug-badge {
+  padding: 1px 6px;
+  font-size: 10px;
+}
+.pw-cfg-spec {
+  font-size: 10.5px;
+  line-height: 1.3;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.pw-cfg-miss {
+  padding: 4px 7px;
+  font-size: 10.5px;
+  border-radius: 7px;
+}
+.pw-cfg-foot {
+  padding-top: 6px;
+  gap: 5px;
+}
+.pw-cfg-foot .btn-sm {
+  padding: 3px 8px;
+  font-size: 11.5px;
+  min-height: 26px;
+}
+.pw-cfg-foot .pw-more-menu > summary {
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+}
+.pw-zone-mine .pw-empty-banner {
+  padding: 12px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 9px;
+  font-size: 11.5px;
+  line-height: 1.45;
+  border-color: rgba(139, 92, 246, 0.38);
+}
+
+/* Slot 2: Always-Visible Underlying Attention & Sparse Acceleration Panel */
+.pw-accel-bar {
+  margin-top: 10px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  border: 1.5px solid rgba(6, 182, 212, 0.34);
+  background: rgba(6, 182, 212, 0.055);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+html[data-theme="dark"] .pw-accel-bar {
+  background: rgba(6, 182, 212, 0.10);
+  border-color: rgba(34, 211, 238, 0.32);
+}
+.pw-accel-hd {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12.5px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.pw-accel-tip {
+  font-size: 11px;
+  font-weight: 600;
+  color: #0369A1;
+}
+html[data-theme="dark"] .pw-accel-tip { color: #67E8F9; }
+.pw-accel-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(185px, 1fr));
+  gap: 8px;
+}
+
+/* Beginner Mode Step 01 Matching Color Zones */
+.bw-zone-box {
+  border-radius: 12px;
+  padding: 10px 11px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.bw-zone-box.bw-zone-mine {
+  background: rgba(139, 92, 246, 0.055);
+  border: 1px solid rgba(139, 92, 246, 0.30);
+}
+.bw-zone-box.bw-zone-official {
+  background: rgba(14, 165, 233, 0.045);
+  border: 1px solid rgba(14, 165, 233, 0.26);
+}
+html[data-theme="dark"] .bw-zone-box.bw-zone-mine {
+  background: rgba(139, 92, 246, 0.10);
+  border-color: rgba(167, 139, 250, 0.34);
+}
+html[data-theme="dark"] .bw-zone-box.bw-zone-official {
+  background: rgba(14, 165, 233, 0.08);
+  border-color: rgba(56, 189, 248, 0.28);
+}
+.bw-list-cap.is-mine { color: #6D28D9; margin: 0; }
+.bw-list-cap.is-official { color: #0369A1; margin: 0; }
+html[data-theme="dark"] .bw-list-cap.is-mine { color: #DDD6FE; }
+html[data-theme="dark"] .bw-list-cap.is-official { color: #BAE6FD; }
+
+@media (max-width: 1220px) {
+  .pw-zone-official .pw-card-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 1020px) {
+  .pw-dual-layout { grid-template-columns: 1fr; }
+  .pw-mine-stack { display: grid; grid-template-columns: repeat(auto-fill, minmax(232px, 1fr)); }
+}
+@media (max-width: 640px) {
+  .pw-zone-official .pw-card-grid { grid-template-columns: 1fr; }
+}

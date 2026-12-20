@@ -509,6 +509,8 @@ function _pqOverlayBeginnerPreset(kind, body) {
   const bp = state[kind]?.begPlugins || null;
   if (p.checkpoint && p.checkpoint !== 'auto') out.checkpoint = p.checkpoint;
   if (p.dit_quant) out.dit_quant = p.dit_quant;
+  if (p.attn_quant) out.attn_quant = p.attn_quant;
+  if (p.vae_dec_quant) out.vae_dec_quant = p.vae_dec_quant;
   if (p.lora_strength != null) out.lora_strength = Number(p.lora_strength);
   if (p.upscaler != null) out.upscaler = p.upscaler;
   if (p.upscaler_scale != null) out.upscaler_scale = Number(p.upscaler_scale);
@@ -530,6 +532,8 @@ function _pqOverlayBeginnerPreset(kind, body) {
     if ('spark_tau' in p) out.spark_tau = p.spark_tau;
     if ('spark_warmup' in p) out.spark_warmup = p.spark_warmup;
     if ('spark_min_rows' in p) out.spark_min_rows = p.spark_min_rows;
+    if (p.spark_reblock_reuse) out.spark_reblock_reuse = p.spark_reblock_reuse;
+    if (p.ref_cache) out.ref_cache = p.ref_cache;
     if (p.step_cache) out.step_cache = p.step_cache;
     if (p.spectral) out.spectral = p.spectral;
     if (p.window_mode) out.window_mode = p.window_mode;
@@ -1176,7 +1180,7 @@ export async function applyFixPatch(patch) {
   }
   if (mode === 'beginner' && state[task]?.activePreset?.params) {
     const ap = state[task].activePreset;
-    ['checkpoint', 'lora', 'lora2', 'mp', 'megapixels', 'latent_upscaler', 'upscaler', 'steps', 'sampler', 'knots', 'shift', 'cfg', 'spark_mode', 'step_cache'].forEach(k => {
+    ['checkpoint', 'dit_quant', 'attn_quant', 'vae_dec_quant', 'lora', 'lora2', 'mp', 'megapixels', 'latent_upscaler', 'upscaler', 'steps', 'sampler', 'knots', 'shift', 'cfg', 'spark_mode', 'spark_reblock_reuse', 'ref_cache', 'step_cache'].forEach(k => {
       if (patch[k] != null) ap.params[k] = patch[k];
     });
     if (state[task].begPlugins) {

@@ -211,6 +211,27 @@ class PresetWorkshopTests(unittest.TestCase):
         self.assertIn("setVidSubmode('fl2va')", sg_src)
         self.assertIn("bwOnLastFrameMounted", sg_src)
 
+    def test_config_center_dual_zones_no_eiga_and_attention_controls(self):
+        root = Path(__file__).resolve().parents[1]
+        pw_src = (root / "studio" / "static" / "js" / "workspaces" / "preset-workshop.js").read_text(encoding="utf-8")
+        pq_src = (root / "studio" / "static" / "js" / "workspaces" / "preflight-queue.js").read_text(encoding="utf-8")
+        self.assertNotIn("pwHandoffToEiga", pw_src)
+        self.assertNotIn("pw-btn-eiga", pw_src)
+        for marker in (
+            "pw-dual-layout",
+            "pw-zone-mine",
+            "pw-zone-official",
+            "pw-accel-bar",
+            "attn_quant",
+            "vae_dec_quant",
+            "spark_mode",
+            "spark_reblock_reuse",
+            "ref_cache",
+        ):
+            self.assertIn(marker, pw_src)
+        for overlay_key in ("p.attn_quant", "p.vae_dec_quant", "p.spark_reblock_reuse", "p.ref_cache"):
+            self.assertIn(overlay_key, pq_src)
+
 
 if __name__ == "__main__":
     unittest.main()
