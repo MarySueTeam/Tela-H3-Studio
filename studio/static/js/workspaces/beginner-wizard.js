@@ -8,6 +8,7 @@
 
 import { state, store } from '../core/store-schema.js';
 import { esc, toast, registerActions, invokeAction, releaseVideoEl } from '../core/binding-actions.js';
+import { callApiJson } from '../core/api-stream.js';
 import { setImgSubmode, syncImgField } from './image-upscale.js';
 import { setSwapEngine, setVidSubmode, syncSwapField, syncVidField, onVidDurPreset } from './video-swap.js';
 import { applyMetaParamsToWorkspace, extractLastFrameToVideo, renderGallery, toggleGalleryStar } from '../components/stage-gallery.js';
@@ -15,6 +16,8 @@ import { applyRecipe, schedulePreview } from './preflight-queue.js';
 import {
   pwGetGpuTier,
   pwGetSceneCards,
+  pwGetCategoryGroups,
+  pwInferCategory,
   pwCheckPresetMissing,
   pwOriginMeta,
   pwCompileSlotsToV2,
@@ -28,6 +31,8 @@ import {
 const _bwState = {
   step: { video: 'choose', swap: 'choose', image: 'choose' },
   optMediaOpen: { video: false, swap: false, image: false },
+  catFilter: { video: 'all', swap: 'all', image: 'all' },
+  cutDetecting: '',
   lbItem: null,
   lbSwapCompare: false,
   escBound: false,
@@ -180,7 +185,6 @@ function _bwRenderPresetCard(t, item, isCustom, gpu) {
   const icon = isCustom ? '📁' : (item.icon || '⚡');
   const desc = item.desc || (Array.isArray(item.scene_tags) ? item.scene_tags.join(' · ') : '通用配置方案');
   const isRec = !isCustom && (item.tiers || []).includes(gpu.tier);
-  const om = isCustom ? pwOriginMeta(item) : null;
   const miss = pwCheckPresetMissing(item);
   const prep = _bwPresetPrepTag(item, t);
   const active = state[t]?.activePreset?.id === id;
@@ -190,8 +194,8 @@ function _bwRenderPresetCard(t, item, isCustom, gpu) {
       <div class="bw-pcard-badges">
         ${active ? '<span class="bw-pcard-act">✓ 当前已选</span>' : ''}
         ${isRec ? '<span class="pw-gpu-rec-badge">★ 显卡推荐</span>' : ''}
-        ${om ? `<span class="bp-source-badge ${om.cls}">${esc(om.label)}</span>` : ''}
-        ${miss ? '<span class="bw-row-miss">⚠ 缺权重</span>' : ''}
+        ${isCustom ? '<span class="bp-source-badge">我的配置</span>' : ''}
+        ${miss ? '<span class="bw-row-miss">⚠ 缺模型</span>' : ''}
       </div>
     </div>
     <div class="bw-pcard-title" title="${esc(title)}">${esc(title)}</div>
@@ -301,6 +305,11 @@ export function renderBeginnerPresetDocks() {
     if (dock) {
       if (step === 'choose' || !ap) {
         const { builtins, customs } = _bwGetBeginnerCardsForTask(t);
+        const cf = _bwState.catFilter[t] || 'all';
+        const groups = t === 'video' ? (pwGetCategoryGroups('video') || []) : [];
+        const matchCat = item => cf === 'all' || t !== 'video' || pwInferCategory(item) === cf;
+        const visCustoms = customs.filter(matchCat);
+        const visBuiltins = builtins.filter(matchCat);
         dock.innerHTML = `
           <div class="card bw-start-card" ondragover="pwOnBegDockDragOver(event)" ondragleave="pwOnBegDockDragLeave(event)" ondrop="pwOnBegDockDrop(event,'${t}')">
             <div class="bw-start-hd">
@@ -310,9 +319,10 @@ export function renderBeginnerPresetDocks() {
               </div>
               <span class="bw-gpu-tag">${esc(gpu.badge.split('·')[0].trim())}</span>
             </div>
-            ${customs.length ? `<div class="bw-list-cap">📁 我的配置 / 已导入 (${customs.length})</div><div class="bw-card-grid">${customs.map(r => _bwRenderPresetCard(t, r, true, gpu)).join('')}</div>` : ''}
-            <div class="bw-list-cap">✨ 精选配置清单</div>
-            <div class="bw-card-grid">${builtins.map(c => _bwRenderPresetCard(t, c, false, gpu)).join('')}</div>
+            ${groups.length ? `<div class="bw-cat-pills"><button type="button" class="pw-subfilter-pill ${cf === 'all' ? 'active' : ''}" onclick="bwSetCatFilter('${t}','all')">全部分类</button>${groups.map(g => `<button type="button" class="pw-subfilter-pill ${cf === g.id ? 'active' : ''}" onclick="bwSetCatFilter('${t}','${esc(g.id)}')">${esc(g.label)}</button>`).join('')}</div>` : ''}
+            ${visCustoms.length ? `<div class="bw-list-cap">📁 我的配置 (${visCustoms.length})</div><div class="bw-card-grid">${visCustoms.map(r => _bwRenderPresetCard(t, r, true, gpu)).join('')}</div>` : ''}
+            <div class="bw-list-cap">✨ 官方推荐方案 (${visBuiltins.length})</div>
+            <div class="bw-card-grid">${visBuiltins.map(c => _bwRenderPresetCard(t, c, false, gpu)).join('')}</div>
             <div class="bw-choose-foot">
               <div class="bw-manual-strip">
                 <div class="bw-manual-txt">
@@ -442,6 +452,7 @@ export function pwWizToggleOptMedia(t) {
   const tk = t || store.task || 'video';
   _bwState.optMediaOpen[tk] = !_bwState.optMediaOpen[tk];
   renderBeginnerPresetDocks();
+  bwRenderSwapGuideBanners();
 }
 
 export function pwBegSetField(t, field, val) {
@@ -456,6 +467,7 @@ export function pwBegSetField(t, field, val) {
     if (field === 'aspect') syncImgField('aspect', val);
   }
   renderBeginnerPresetDocks();
+  bwRenderSwapGuideBanners();
 }
 
 export function pwClearBeginnerPreset(t) {
@@ -491,7 +503,12 @@ export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
     if (['standard', 'fl2va', 'multiref', 'inpaint', 'extend'].includes(sub)) setVidSubmode(sub);
     if (compiled.params.seconds) onVidDurPreset('b', String(compiled.params.seconds));
   } else if (t === 'swap' && compiled.params.swap_engine) {
+    state.swap.roleInputMode = compiled.slots.base.role_input_mode || 'character';
     setSwapEngine(compiled.params.swap_engine, { preserveCkpt: true, preserveMp: true, silent: true });
+    syncSwapField('pins', compiled.slots.base.pins || '');
+    syncSwapField('keyframeUntil', compiled.slots.base.keyframe_until ?? 0.9);
+    invokeAction('renderSwapDrops');
+    bwRenderSwapGuideBanners();
   } else if (t === 'image') {
     setImgSubmode(compiled.slots.base.submode === 'inpaint' ? 'inpaint' : 'standard');
   }
@@ -675,6 +692,85 @@ export function bwHandoffLbUpscale() {
   invokeAction('handoffActiveToUpscale');
 }
 
+export function bwSetCatFilter(t, catId) {
+  if (!_bwState.catFilter) return;
+  _bwState.catFilter[t] = catId || 'all';
+  renderBeginnerPresetDocks();
+  bwRenderSwapGuideBanners();
+}
+
+export function bwOnPresetDeleted(t) {
+  if (t && ['video', 'swap', 'image'].includes(t) && !state[t]?.activePreset) {
+    _bwState.step[t] = 'choose';
+    _bwState.optMediaOpen[t] = false;
+  }
+}
+
+export function bwEnableViggleBlendMode() {
+  state.swap.roleInputMode = 'blended_frame';
+  setSwapEngine('viggle_swap', { preserveCkpt: true, preserveMp: true, silent: true });
+  syncSwapField('pins', '0');
+  syncSwapField('keyframeUntil', 0.9);
+  invokeAction('renderSwapDrops');
+  bwRenderSwapGuideBanners();
+  schedulePreview(true);
+  toast('已切换为 Viggle 首帧融图模式，并自动锁定第 0 帧');
+}
+
+export function bwRenderSwapGuideBanners() {
+  const hosts = ['bSwapGuideBanner', 'pSwapGuideBanner'].map(id => document.getElementById(id)).filter(Boolean);
+  if (!hosts.length) return;
+  const eng = state.swap.engine || 'ref2va';
+  if (eng === 'viggle_edit') {
+    hosts.forEach(h => { h.innerHTML = ''; });
+    return;
+  }
+  const isBlend = eng === 'viggle_swap' && state.swap.roleInputMode === 'blended_frame';
+  const rows = [];
+  if (isBlend) {
+    rows.push(`<div class="bw-swap-tip is-info"><span>💡 <b>首帧融图模式已开启：</b>请先做一张把新角色融进原视频第一帧的融图再上传，系统已自动锁定第 0 帧，换脸和光影最稳。</span></div>`);
+  } else if (eng === 'viggle_swap') {
+    rows.push(`<div class="bw-swap-tip is-info"><span>💡 <b>Viggle 使用建议：</b>最好先准备一张把新角色融进原视频首帧的「首帧融图」再上传，换脸与光影衔接会明显更稳。</span><button type="button" class="btn btn-sm btn-blue" onclick="bwEnableViggleBlendMode()">切换为融图模式</button></div>`);
+  }
+  const vp = state.swap.vidPath || '';
+  const ci = state.swap.lastCutInfo;
+  if (!vp) {
+    rows.push(`<div class="bw-swap-tip is-info"><span>✂️ <b>镜头提醒：</b>如果原视频有明显切镜或转场，建议先按切点分割成单镜头再分别换人，避免串脸闪烁。</span></div>`);
+  } else if (_bwState.cutDetecting === vp) {
+    rows.push(`<div class="bw-swap-tip is-info"><span>正在自动检测原视频有没有明显切镜...</span></div>`);
+  } else if (ci && ci.path === vp) {
+    const cuts = Array.isArray(ci.cuts) ? ci.cuts : [];
+    const segs = Array.isArray(ci.segments) ? ci.segments : [];
+    if (cuts.length) {
+      const segTxt = segs.slice(0, 6).map((sg, i) => `<span class="bw-cut-chip mono">第 ${i + 1} 段 ${Number(sg.start ?? sg[0] ?? 0).toFixed(1)}–${Number(sg.end ?? sg[1] ?? 0).toFixed(1)}s</span>`).join('');
+      rows.push(`<div class="bw-swap-tip is-warn"><div class="bw-swap-tip-col"><span>✂️ <b>检测到 ${cuts.length} 处明显切镜</b>（${esc(cuts.map(c => c + 's').join('、'))}），建议先按这些时间点分割成单段再分别换人，防止切镜后串脸或闪烁。</span>${segTxt ? `<div class="bw-cut-segs">${segTxt}</div>` : ''}</div><button type="button" class="btn btn-sm" onclick="detectSwapGuideCuts()">重新检测</button></div>`);
+    } else {
+      rows.push(`<div class="bw-swap-tip is-ok"><span>✓ 未检测到明显切镜，单镜头连续视频可直接整段换人。</span><button type="button" class="btn btn-sm" onclick="detectSwapGuideCuts()">重新检测</button></div>`);
+    }
+  } else {
+    rows.push(`<div class="bw-swap-tip is-info"><span>✂️ 如果原视频有明显切镜，建议先分割成单段再换人。</span><button type="button" class="btn btn-sm" onclick="detectSwapGuideCuts()">检测切镜</button></div>`);
+  }
+  const html = `<div class="bw-swap-banners">${rows.join('')}</div>`;
+  hosts.forEach(h => { h.innerHTML = html; });
+}
+
+export async function bwOnSwapVideoUploaded() {
+  const vp = state.swap.vidPath || '';
+  if (!vp || (state.swap.engine || 'ref2va') === 'viggle_edit') { bwRenderSwapGuideBanners(); return; }
+  _bwState.cutDetecting = vp;
+  bwRenderSwapGuideBanners();
+  try {
+    const res = await callApiJson('/api/video/detect-cuts', { method: 'POST', body: JSON.stringify({ video_path: vp }) });
+    if (state.swap.vidPath !== vp) return;
+    state.swap.lastCutInfo = { path: vp, cuts: Array.isArray(res.cuts) ? res.cuts : [], segments: Array.isArray(res.segments) ? res.segments : [], duration: res.duration || 0 };
+  } catch {
+    if (state.swap.vidPath !== vp) return;
+  } finally {
+    if (_bwState.cutDetecting === vp) _bwState.cutDetecting = '';
+    bwRenderSwapGuideBanners();
+  }
+}
+
 export function initBeginnerWizard() {
   _bwEnsureLightboxHost();
   if (!_bwState.escBound && typeof document !== 'undefined' && typeof document.addEventListener === 'function') {
@@ -697,6 +793,7 @@ export function initBeginnerWizard() {
     }
   }
   renderBeginnerPresetDocks();
+  bwRenderSwapGuideBanners();
 }
 
 registerActions({
@@ -712,6 +809,11 @@ registerActions({
   pwClearBeginnerPreset,
   pwApplyPresetToBeginner,
   bwOnWorkshopApplied,
+  bwSetCatFilter,
+  bwOnPresetDeleted,
+  bwEnableViggleBlendMode,
+  bwRenderSwapGuideBanners,
+  bwOnSwapVideoUploaded,
   pwOnBegDockDragOver,
   pwOnBegDockDragLeave,
   pwOnBegDockDrop,

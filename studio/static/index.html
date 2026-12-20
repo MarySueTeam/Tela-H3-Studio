@@ -223,6 +223,7 @@
             <button class="seg-item" data-val="viggle_edit" onclick="setSwapEngine('viggle_edit')">Viggle 视频编辑</button>
           </div>
         </div>
+        <div id="bSwapGuideBanner"></div>
         <div class="g2">
           <div class="drop" id="bSwapRoleDrop" onclick="pickFile('swapRole')">
             <div class="swatch" style="background:#2563EB;" data-i18n-key="badge.character">角色</div>
@@ -1755,6 +1756,7 @@
           </div>
         </div>
         <div class="stack" style="gap:10px;">
+          <div id="proPresetBar-swap" class="pw-pro-bar"></div>
           <div class="seg" id="pSwapEngineSeg">
             <button class="seg-item active" data-val="ref2va" onclick="setSwapEngine('ref2va')">Ref2VA 经典换人</button>
             <button class="seg-item" data-val="viggle_swap" onclick="setSwapEngine('viggle_swap')">Viggle 换人 (6步)</button>
@@ -1836,6 +1838,7 @@
           <div class="step-t"><span class="pipe-tag mono">02</span><span id="psStep2Title">角色图、原视频与定向指令</span></div>
         </div>
         <div class="stack" style="gap:10px;">
+          <div id="pSwapGuideBanner"></div>
           <div class="g2">
             <div class="drop" id="pSwapRoleDrop" onclick="pickFile('swapRole')">
               <div class="swatch" style="background:#2563EB;" data-i18n-key="badge.character">角色</div>
@@ -2327,6 +2330,7 @@
         </div>
         <div class="sub" id="pImgEngineNote" style="margin:-6px 0 10px;line-height:1.5;">默认优先调用原生 H3-Image (6步 PDD · 4–16MP)，仅本机未安装时自动向下兼容降级为视频底座出单帧。</div>
         <div class="stack" style="gap:10px;">
+          <div id="proPresetBar-image" class="pw-pro-bar"></div>
           <div class="g2">
             <div>
               <div class="lbl">生图主模型</div>

@@ -2860,3 +2860,303 @@ html[data-theme="dark"] .pw-cfg-miss { color: #FDBA74; }
   .pw-task-hero { grid-template-columns: 1fr; }
   .pw-editor-bar-l { flex: 1 1 100%; }
 }
+
+/* ============================================================================
+ * Slim Config Center Upgrades: Categories, ··· Menu, Collapsible Advanced,
+ * Pro Mode Sync Bar & Viggle Swap / Cut-Split Guidance Banners
+ * ========================================================================== */
+.pw-subfilter-row,
+.bw-cat-pills {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  flex-wrap: wrap;
+}
+.pw-subfilter-pill {
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink-2);
+  padding: 5px 12px;
+  border-radius: 99px;
+  font-size: 12px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s ease;
+  white-space: nowrap;
+}
+.pw-subfilter-pill:hover {
+  border-color: var(--blue-l);
+  color: var(--ink);
+}
+.pw-subfilter-pill.active {
+  border-color: var(--blue);
+  background: var(--blue-s);
+  color: var(--blue);
+}
+
+.pw-cat-group {
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  margin-top: 4px;
+}
+.pw-cat-group-hd {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding-top: 4px;
+}
+.pw-cat-group-title {
+  font-size: 13px;
+  font-weight: 800;
+  color: var(--ink);
+}
+.pw-cat-group-hint {
+  font-size: 11.5px;
+  color: var(--ink-3);
+}
+
+/* Slimmed Config Card Layout (single clean footer row + ··· popover) */
+.pw-cfg-card {
+  gap: 10px;
+  padding: 15px 16px 13px;
+}
+.pw-cfg-top {
+  flex-wrap: nowrap;
+  gap: 8px;
+}
+.pw-cfg-top .pw-cfg-title {
+  flex: 1 1 0%;
+  min-width: 0;
+  font-size: 14.5px;
+}
+.pw-task-inline {
+  display: inline-flex;
+  align-items: center;
+  padding: 1px 6px;
+  margin-right: 4px;
+  border-radius: 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  background: var(--soft);
+  border: 1px solid var(--line);
+  color: var(--ink-2);
+}
+.pw-cfg-spec {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--ink-3);
+  margin-top: auto;
+}
+.pw-cfg-foot {
+  margin-top: 0;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  gap: 8px;
+}
+.pw-cfg-use {
+  flex: 1.25 1 0%;
+  justify-content: center;
+}
+.pw-cfg-edit {
+  flex: 1 1 0%;
+  justify-content: center;
+}
+
+/* Compact ··· Popover Menu */
+.pw-more-menu {
+  position: relative;
+  flex-shrink: 0;
+}
+.pw-more-menu > summary {
+  list-style: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 30px;
+  height: 29px;
+  border-radius: 8px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 14px;
+  font-weight: 800;
+  cursor: pointer;
+  user-select: none;
+  transition: 0.14s;
+}
+.pw-more-menu > summary::-webkit-details-marker { display: none; }
+.pw-more-menu > summary:hover,
+.pw-more-menu[open] > summary {
+  border-color: var(--blue-l);
+  background: var(--surface);
+  color: var(--ink);
+}
+.pw-more-pop {
+  position: absolute;
+  right: 0;
+  top: calc(100% + 5px);
+  min-width: 146px;
+  z-index: 40;
+  padding: 5px;
+  border-radius: 11px;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  box-shadow: 0 12px 28px rgba(15, 23, 42, 0.16);
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+html[data-theme="dark"] .pw-more-pop {
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.52);
+}
+.pw-more-pop button {
+  width: 100%;
+  text-align: left;
+  padding: 6px 10px;
+  border: none;
+  border-radius: 7px;
+  background: transparent;
+  color: var(--ink);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.pw-more-pop button:hover {
+  background: var(--blue-s);
+  color: var(--blue);
+}
+.pw-more-pop button.danger:hover {
+  background: var(--red-s);
+  color: var(--red);
+}
+
+/* Level 2 Collapsible Advanced Parameters */
+.pw-adv-fold {
+  margin-top: 4px;
+  border-radius: 11px;
+  border: 1px dashed var(--line-hover);
+  background: var(--soft);
+  overflow: hidden;
+}
+.pw-adv-fold > summary {
+  list-style: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 9px 13px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--ink-2);
+  cursor: pointer;
+  user-select: none;
+}
+.pw-adv-fold > summary::-webkit-details-marker { display: none; }
+.pw-adv-fold > summary:hover {
+  color: var(--ink);
+  background: var(--surface);
+}
+.pw-adv-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: var(--ink-3);
+}
+.pw-adv-fold .pw-knobs-box {
+  margin-top: 0;
+  border: none;
+  border-top: 1px solid var(--line);
+  border-radius: 0;
+  background: var(--surface);
+}
+
+/* Pro Mode Compact Config Center Sync Bar */
+.pw-pro-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 10px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  flex-wrap: nowrap;
+}
+.pw-pro-bar:empty { display: none; }
+.pw-pro-bar-lbl {
+  font-size: 11.5px;
+  font-weight: 800;
+  color: var(--blue);
+  white-space: nowrap;
+}
+.pw-pro-bar-sel {
+  flex: 1 1 0%;
+  min-width: 0;
+  padding: 4px 8px;
+  font-size: 12px;
+}
+
+/* Swap Guidance & Cut-Split Reminder Banners */
+.bw-swap-banners {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  margin-bottom: 10px;
+}
+.bw-swap-tip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  padding: 8px 12px;
+  border-radius: 10px;
+  border: 1px solid var(--line);
+  font-size: 12px;
+  line-height: 1.48;
+  color: var(--ink);
+}
+.bw-swap-tip.is-info {
+  border-color: rgba(59, 130, 246, 0.36);
+  background: rgba(59, 130, 246, 0.08);
+}
+.bw-swap-tip.is-warn {
+  border-color: rgba(245, 158, 11, 0.56);
+  background: rgba(245, 158, 11, 0.13);
+}
+.bw-swap-tip.is-ok {
+  border-color: rgba(16, 185, 129, 0.42);
+  background: rgba(16, 185, 129, 0.09);
+}
+.bw-swap-tip-col {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  flex: 1 1 280px;
+  min-width: 0;
+}
+.bw-cut-segs {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.bw-cut-chip {
+  font-size: 11px;
+  font-weight: 700;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--surface);
+  border: 1px solid rgba(245, 158, 11, 0.45);
+  color: #B45309;
+}
+html[data-theme="dark"] .bw-cut-chip {
+  color: #FCD34D;
+}
+.pw-cfg-card:has(.pw-more-menu[open]) {
+  z-index: 20;
+  position: relative;
+}

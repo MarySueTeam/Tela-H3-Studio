@@ -54,7 +54,7 @@ export const state = {
     rolePath: '', roleUrl: '', roleName: '',
     vidPath: '', vidUrl: '', vidName: '', vidMeta: null,
     extraRefs: [], refmods: [], maskPath: '', maskName: '',
-    pins: '', keyframeUntil: 0.9,
+    pins: '', keyframeUntil: 0.9, roleInputMode: 'character', lastCutInfo: null,
     target: '', roleDesc: '', charType: 'realistic', isTurnaround: false, blurMode: 'none',
     aspect: 'auto', mp: '0.98', customW: 736, customH: 1312, durMode: 'preview_5s', startSec: 0,
     lora: 'auto', loraStr: 1.0, extraLoras: [], customPrompt: '', sceneNote: '',

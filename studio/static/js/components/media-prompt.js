@@ -383,7 +383,9 @@ export function applyUploadedFile(target, d) {
       if (vDur <= 5.5) invokeAction('syncSwapField', 'start', 0);
       else if ((state.swap.startSec || 0) + 5.17 > vDur) invokeAction('syncSwapField', 'start', Math.max(0, Math.floor((vDur - 5.2) * 2) / 2));
     }
+    state.swap.lastCutInfo = null;
     invokeAction('renderSwapDrops');
+    invokeAction('bwOnSwapVideoUploaded');
     invokeAction('renderSwapAiInputsSummary');
     invokeAction('syncSwapField', 'aspect', state.swap.aspect);
     if (state.swap.engine !== 'viggle_edit' && appStatus?.llm_enabled && appStatus?.config?.llm_auto_analyze) invokeAction('aiAnalyzeSwap', 'video');

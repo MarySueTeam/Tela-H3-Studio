@@ -145,7 +145,7 @@ export function showRecipeHover(id) {
 export function renderRecipePills() {
   const row = document.getElementById('recipePillRow');
   const builtins = recipes.filter(r => r.builtin);
-  const customs = recipes.filter(r => !r.builtin);
+  const customs = recipes.filter(r => !r.builtin && (r.target_task || 'video') === 'video');
   if (row) {
     row.innerHTML = builtins.map(r => {
       const title = r.short_name || r.name;
@@ -174,6 +174,7 @@ export function renderRecipePills() {
   }
   showRecipeHover('');
   syncBeginnerRecipeSelect();
+  invokeAction('pwSyncProPresetBars');
 }
 
 export function deleteSelectedCustomRecipe() {
@@ -519,6 +520,8 @@ function _pqOverlayBeginnerPreset(kind, body) {
     if (p.mp) out.mp = String(p.mp);
     if (kind === 'video' && p.dwd_adapter != null) out.dwd_adapter = p.dwd_adapter;
     if (kind === 'swap' && p.swap_engine) out.swap_engine = p.swap_engine;
+    if (kind === 'swap' && p.pins != null && !state.swap.pins) out.pins = String(p.pins);
+    if (kind === 'swap' && p.keyframe_until != null) out.keyframe_until = Number(p.keyframe_until);
   } else if (kind === 'image') {
     if (p.megapixels) out.megapixels = String(p.megapixels);
     if (p.steps != null) out.steps = Math.round(Number(p.steps) || 0);
