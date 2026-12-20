@@ -471,12 +471,16 @@ function _pqSharedLatentUpscaleFields(st) {
   };
 }
 
-function _pqResolvePresetLora(rawLora) {
+function _pqResolvePresetLora(rawLora, preferRole = '') {
   if (!rawLora || rawLora === 'none' || rawLora === 'auto') return rawLora || 'none';
   const loras = appStatus?.models?.available_loras || [];
-  if (rawLora === 'auto_lightx2v') return loras.find(l => l.filename.toLowerCase().includes('fl2v_turbo_8step'))?.filename || 'none';
-  if (rawLora === 'auto_anyflow2') return loras.find(l => l.filename.toLowerCase().includes('anyflow'))?.filename || 'none';
-  if (rawLora === 'auto_pika') return loras.find(l => l.filename.toLowerCase().includes('pika'))?.filename || 'none';
+  const fn = l => String(l.filename || '').toLowerCase();
+  const pick = pred => (preferRole ? loras.find(l => l.role === preferRole && pred(fn(l))) : null) || loras.find(l => pred(fn(l)));
+  if (rawLora === 'auto_lightx2v') return (preferRole === 'ref2va' ? pick(f => f.includes('ref2v_turbo_8step')) : null)?.filename || pick(f => f.includes('fl2v_turbo_8step') || (f.includes('turbo_8step') && f.includes('lightx2v')))?.filename || 'none';
+  if (rawLora === 'auto_lightx2v_4step') return pick(f => f.includes('4step') && (f.includes('lightx2v') || f.includes('turbo')))?.filename || pick(f => f.includes('fl2v_turbo_8step'))?.filename || 'none';
+  if (rawLora === 'auto_anyflow2') return pick(f => f.includes('anyflow'))?.filename || 'none';
+  if (rawLora === 'auto_pika_8step') return pick(f => f.includes('pika') && f.includes('8step'))?.filename || pick(f => f.includes('pika'))?.filename || 'none';
+  if (rawLora === 'auto_pika') return pick(f => f.includes('pika') && !f.includes('8step'))?.filename || pick(f => f.includes('pika'))?.filename || 'none';
   return rawLora;
 }
 
@@ -486,9 +490,10 @@ function _pqOverlayBeginnerPreset(kind, body) {
   const p = ap && typeof ap === 'object' ? ap.params : null;
   if (!p || typeof p !== 'object') return body;
   const out = { ...body };
+  const sl = ap?.slots || null;
+  const bp = state[kind]?.begPlugins || null;
   if (p.checkpoint && p.checkpoint !== 'auto') out.checkpoint = p.checkpoint;
   if (p.dit_quant) out.dit_quant = p.dit_quant;
-  if (p.lora != null) out.lora = _pqResolvePresetLora(p.lora);
   if (p.lora_strength != null) out.lora_strength = Number(p.lora_strength);
   if (p.upscaler != null) out.upscaler = p.upscaler;
   if (p.upscaler_scale != null) out.upscaler_scale = Number(p.upscaler_scale);
@@ -528,6 +533,24 @@ function _pqOverlayBeginnerPreset(kind, body) {
     if (p.cfg != null) out.cfg = Number(p.cfg) || 1.0;
     if (p.sampler) out.sampler = p.sampler;
   }
+  const latMounted = kind !== 'image' && sl?.upscale?.latent && sl.upscale.latent !== 'off';
+  const pixMounted = !!(sl?.upscale?.pixel && sl.upscale.pixel !== 'off');
+  const lfMounted = kind === 'video' && !!(sl?.bonus?.lockface_mounted || sl?.bonus?.lockface || sl?.base?.submode === 'multiref');
+  if (bp) {
+    if (latMounted) out.latent_upscaler = bp.latent ? sl.upscale.latent : 'off';
+    if (pixMounted) out.upscaler = bp.pixel ? sl.upscale.pixel : 'off';
+    if (kind === 'video' && lfMounted) {
+      if (bp.lockface) {
+        out.video_submode = 'multiref';
+        const ckLow = String(out.checkpoint || '').toLowerCase();
+        if (ckLow.includes('fl2va') && !ckLow.includes('ref2va')) out.checkpoint = 'auto';
+      } else {
+        out.video_submode = state.video.submode || sl?.base?.non_lockface_submode || 'standard';
+      }
+    }
+  }
+  const preferRole = (kind === 'video' && out.video_submode === 'multiref') ? 'ref2va' : (p.prefer_role || '');
+  if (p.lora != null) out.lora = _pqResolvePresetLora(p.lora, preferRole);
   return out;
 }
 
@@ -823,7 +846,10 @@ function _pqValidateUpscale() {
 function _pqValidateVideo() {
   const vsub = state.video.submode || 'standard';
   if (vsub === 'fl2va' && !state.video.firstPath && !state.video.lastPath) return '首尾帧模式请至少上传起始首帧或结束尾帧图';
-  if (vsub === 'multiref' && !(state.video.multiItems || []).length && !(state.video.refmods || []).length && !state.video.firstPath && !state.video.lastPath) return '多参合拍模式请先添加至少 1 个参考素材、RefMod 或首尾帧';
+  if (vsub === 'multiref') {
+    if (mode === 'beginner' && !(state.video.multiItems || []).some(x => x.media_type === 'image' || !x.media_type)) return '已开启多图锁脸插件，请先上传至少 1 张人物参考图';
+    if (!(state.video.multiItems || []).length && !(state.video.refmods || []).length && !state.video.firstPath && !state.video.lastPath) return '多参合拍模式请先添加至少 1 个参考素材、RefMod 或首尾帧';
+  }
   if (vsub === 'inpaint') {
     if (!state.video.canvasPath) return '局部重绘模式请先上传原视频底板 (--canvas)';
     if (state.video.facefix && !state.video.maskPath) return '开启局部精修 (--facefix) 请同时上传黑白遮罩 (--mask)';

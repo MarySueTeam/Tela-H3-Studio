@@ -68,6 +68,7 @@ export const state = {
     controlnet: 'off', controlMedia: '', controlName: '', controlStrength: 1.0, controlStart: 0.0, controlEnd: 1.0,
     dials: [],
     activePreset: null,
+    begPlugins: { latent: false, pixel: false, lockface: false },
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
   video: {
@@ -102,6 +103,7 @@ export const state = {
     dials: [],
     proCustomized: false,
     activePreset: null,
+    begPlugins: { latent: false, pixel: false, lockface: false },
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
   image: {
@@ -116,6 +118,7 @@ export const state = {
     upscalerDetail: 1.0, upscalerInterval: 15, upscalerColorFix: 'lab', upscalerTile: 0, lastUpscaler: 'relayvsr',
     dials: [],
     activePreset: null,
+    begPlugins: { latent: false, pixel: false, lockface: false },
     outName: '', batchCount: 1, batchSeedMode: 'random'
   },
   upscale: {

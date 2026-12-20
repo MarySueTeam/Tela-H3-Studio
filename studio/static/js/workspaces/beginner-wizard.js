@@ -9,8 +9,9 @@
 import { state, store } from '../core/store-schema.js';
 import { esc, toast, registerActions, invokeAction, releaseVideoEl } from '../core/binding-actions.js';
 import { callApiJson } from '../core/api-stream.js';
+import { setTask, syncLatentUpscale, syncChainedUpscale } from '../components/shared-panels.js';
 import { setImgSubmode, syncImgField, syncUpscaleField } from './image-upscale.js';
-import { setSwapEngine, setSwapCharType, setVidSubmode, syncSwapField, syncVidField, onVidDurPreset, resolveSwapExtraRoles } from './video-swap.js';
+import { setSwapEngine, setSwapCharType, setVidSubmode, syncSwapField, syncVidField, onVidDurPreset, resolveSwapExtraRoles, renderVidDrops } from './video-swap.js';
 import { captureDraftPrompt } from '../components/media-prompt.js';
 import { applyMetaParamsToWorkspace, extractLastFrameToVideo, renderGallery, toggleGalleryStar } from '../components/stage-gallery.js';
 import { applyRecipe, schedulePreview } from './preflight-queue.js';
@@ -27,6 +28,7 @@ import {
   pwReadAndImportFile,
   pwSetImportTargetTask,
   pwGetDefaultRecipeId,
+  pwPluginInfo,
 } from './preset-workshop.js';
 
 const _bwState = {
@@ -49,8 +51,38 @@ function _bwGetBeginnerCardsForTask(t) {
   return { builtins, customs };
 }
 
+function _bwActivePlugins(t) {
+  const ap = state[t]?.activePreset;
+  const base = pwPluginInfo(ap?.slots);
+  const bp = state[t]?.begPlugins;
+  if (!ap || !bp) return base;
+  return {
+    ...base,
+    latentActive: base.latentMounted ? !!bp.latent : false,
+    pixelActive: base.pixelMounted ? !!bp.pixel : false,
+    lockfaceActive: base.lockfaceMounted ? !!bp.lockface : false,
+  };
+}
+
+function _bwRenderPluginToggles(t, compact = false) {
+  const pi = _bwActivePlugins(t);
+  const items = [];
+  if (pi.lockfaceMounted && t === 'video') items.push(['lockface', pi.lockfaceActive, '多图锁脸 · Ref2VA', '锁脸']);
+  if (pi.latentMounted) items.push(['latent', pi.latentActive, `潜空间二采 · ${pi.latentLabel}`, '二采']);
+  if (pi.pixelMounted) items.push(['pixel', pi.pixelActive, `像素超分 · ${pi.pixelLabel}`, '超分']);
+  if (!items.length) return '';
+  if (compact) {
+    return `<div class="bw-rail-plugins">${items.map(([k, on, , shortLbl]) => `<button type="button" class="bw-plug-chip ${on ? 'active' : ''}" onclick="bwToggleBegPlugin('${t}','${k}')">${on ? '✓ ' : '+ '}${esc(shortLbl)}</button>`).join('')}</div>`;
+  }
+  return `<div class="bp-intent-group"><div class="lbl">可选增强插件（挂了也可不用）</div><div class="bw-plugin-strip">${items.map(([k, on, fullLbl]) => `<button type="button" class="bw-plugin-pill ${on ? 'active' : ''}" onclick="bwToggleBegPlugin('${t}','${k}')"><span>${on ? '☑' : '☐'}</span><span>${esc(fullLbl)}</span></button>`).join('')}</div></div>`;
+}
+
 function _bwPresetSubmode(preset, t) {
   const s = preset?.slots?.base;
+  if (t === 'video' && state.video?.activePreset?.id === preset?.id && state.video?.begPlugins) {
+    if (state.video.begPlugins.lockface && (preset?.slots?.bonus?.lockface_mounted || preset?.slots?.bonus?.lockface || s?.submode === 'multiref')) return 'multiref';
+    if (s?.submode === 'multiref' && state.video.begPlugins.lockface === false) return String(s.non_lockface_submode || 'standard');
+  }
   if (s?.submode) return String(s.submode);
   const p = preset?.params || {};
   if (t === 'swap') return String(p.swap_engine || 'ref2va');
@@ -160,7 +192,7 @@ function _bwStepSubtitle(t, key) {
   if (key === 'finish') {
     if (t === 'image') return `${st.aspect || '9:16'} · 点开始出图`;
     if (t === 'swap') return `${st.aspect || 'auto'} · ${st.durMode === 'full' ? '完整原片' : '5秒试片'}`;
-    return `${st.aspect || '16:9'} · ${st.seconds || 5}秒 · ${(st.audioMode || 'generate') === 'none' ? '静音' : '有声'}`;
+    return `${st.aspect === 'auto' ? '自动画幅' : (st.aspect || '16:9')} · ${st.seconds || 5}秒 · ${(st.audioMode || 'generate') === 'none' ? '静音' : '有声'}`;
   }
   return '';
 }
@@ -243,6 +275,7 @@ function _bwRenderRail(t) {
         <span class="bp-source-badge ${om?.cls || ''}">${esc(om?.label || '已选方案')}</span>
       </div>
       ${miss ? `<button type="button" class="bw-rail-miss" onclick="openModelsHighlight('${esc(miss.pkgId || '')}')">⚠ ${esc(_bwCleanMissLabel(miss))} · 去补齐</button>` : ''}
+      ${_bwRenderPluginToggles(t, true)}
       <div class="bw-rail-preset-ops">
         <button type="button" class="pw-icon-btn" onclick="openPresetWorkshop('${t}', 'edit')">微调</button>
         <button type="button" class="pw-icon-btn" onclick="pwWizBackToChoose('${t}')">换方案</button>
@@ -263,13 +296,18 @@ function _bwRenderIntentCard(t, stepNum) {
     <span class="bw-sum-edit">修改</span>
   </button>`;
   if (t === 'video') {
-    const aspects = [['16:9', '🖥️ 横屏 16:9'], ['9:16', '📱 竖屏 9:16'], ['21:9', '🎬 宽屏 21:9'], ['1:1', '⬜ 方形 1:1']];
+    const sub = _bwPresetSubmode(state.video?.activePreset, 'video');
+    const aspects = [
+      ...(sub === 'extend' ? [['auto', '🔗 跟随原视频（推荐）']] : []),
+      ['16:9', '🖥️ 横屏 16:9'], ['9:16', '📱 竖屏 9:16'], ['21:9', '🎬 宽屏 21:9'], ['1:1', '⬜ 方形 1:1'],
+    ];
     const durs = [[5, '5 秒'], [10, '10 秒'], [15, '15 秒']];
     return `<div class="card stack" style="gap:14px;">
       <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>画幅与时长</div><span class="sub">选好后直接点下方开始生成</span></div>
       ${sumBar}
       <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${st.aspect === v ? 'active' : ''}" onclick="pwBegSetField('video','aspect','${v}')">${l}</button>`).join('')}</div></div>
       <div class="bp-intent-group"><div class="lbl">视频时长</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${Number(st.seconds) === v ? 'active' : ''}" onclick="pwBegSetField('video','seconds',${v})">${l}</button>`).join('')}</div></div>
+      ${_bwRenderPluginToggles('video', false)}
     </div>`;
   }
   return '';
@@ -380,14 +418,14 @@ export function renderBeginnerPresetDocks() {
       const sd = document.getElementById('bSwapInlineDur');
       if (sd) {
         const durs = [['preview_5s', '⚡ 先试 5 秒（推荐）'], ['full', '🎞️ 完整原视频']];
-        sd.innerHTML = `<div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row bw-inline-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.swap.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>`;
+        sd.innerHTML = `<div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row bw-inline-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.swap.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>${_bwRenderPluginToggles('swap', false)}`;
       }
     }
     if (t === 'image') {
       const ia = document.getElementById('bImgInlineAspect');
       if (ia) {
         const aspects = [['9:16', '📱 竖屏 9:16'], ['3:4', '🖼️ 写真 3:4'], ['16:9', '🖥️ 横屏 16:9'], ['1:1', '⬜ 方形 1:1']];
-        ia.innerHTML = `<div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row bw-inline-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.image.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>`;
+        ia.innerHTML = `<div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row bw-inline-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.image.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>${_bwRenderPluginToggles('image', false)}`;
       }
     }
 
@@ -405,6 +443,22 @@ export function renderBeginnerPresetDocks() {
   });
 
   _bwRenderSimpleUpscaleCards();
+  const vidCard = document.getElementById('bVidMediaCard');
+  if (vidCard && typeof document !== 'undefined') {
+    let notice = document.getElementById('bVidModeNotice');
+    if (!notice) {
+      notice = document.createElement('div');
+      notice.id = 'bVidModeNotice';
+      const hd = vidCard.querySelector?.('.step-hd');
+      if (hd?.after) hd.after(notice); else vidCard.prepend?.(notice);
+    }
+    const vsub = state.video?.submode || 'standard';
+    if (vsub === 'multiref') {
+      notice.innerHTML = `<div class="bw-swap-tip is-info" style="margin-bottom:10px;"><span>👤 <b>多图锁脸已开启：</b>必须上传至少 1 张人物参考图（底座已自动锁定为 Ref2VA 模型）。</span><button type="button" class="btn btn-sm" onclick="bwToggleBegPlugin('video','lockface')">暂不用锁脸</button></div>`;
+    } else if (vsub === 'extend') {
+      notice.innerHTML = `<div class="bw-swap-tip is-info" style="margin-bottom:10px;"><span>🎞️ <b>视频无缝续拍：</b>上传上一段 MP4 / MOV 视频，系统会无缝接续原片动作和声音继续往下拍。</span></div>`;
+    } else { notice.innerHTML = ''; }
+  }
   const bv = document.getElementById('beginnerView');
   const curT = store.task || 'video';
   if (bv && bv.dataset) {
@@ -450,6 +504,14 @@ export function pwWizNext(t) {
   }
   const steps = _bwFullPipeline(tk);
   const idx = steps.findIndex(x => x.key === _bwState.step[tk]);
+  if (tk === 'video' && _bwState.step.video === 'media') {
+    if (state.video.submode === 'multiref' && !(state.video.multiItems || []).some(x => x.media_type === 'image' || !x.media_type)) {
+      return toast('已开启多图锁脸，请先上传至少 1 张人物参考图');
+    }
+    if (state.video.submode === 'extend' && !state.video.extendPath) {
+      return toast('请先上传前续视频片段，再进入下一步');
+    }
+  }
   if (idx >= 0 && idx + 1 < steps.length) pwWizGo(tk, steps[idx + 1].key);
 }
 
@@ -493,6 +555,38 @@ export function pwClearBeginnerPreset(t) {
   toast('已返回配置清单');
 }
 
+export function bwToggleBegPlugin(t, pluginKey) {
+  const ap = state[t]?.activePreset;
+  if (!ap || !state[t]) return;
+  const base = pwPluginInfo(ap.slots);
+  if (!state[t].begPlugins) state[t].begPlugins = { latent: base.latentActive, pixel: base.pixelActive, lockface: base.lockfaceActive };
+  const bp = state[t].begPlugins;
+  const nextOn = !bp[pluginKey];
+  if (pluginKey === 'latent' && base.latentMounted) {
+    bp.latent = nextOn;
+    syncLatentUpscale(t, 'latentUpscaler', nextOn ? base.latentModel : 'off');
+    toast(nextOn ? `已开启潜空间二采（${base.latentLabel}）` : '已关闭潜空间二采（挂了也可跳过）');
+  } else if (pluginKey === 'pixel' && base.pixelMounted) {
+    bp.pixel = nextOn;
+    syncChainedUpscale(t, 'upscaler', nextOn ? base.pixelModel : 'off');
+    toast(nextOn ? `已开启像素超分（${base.pixelLabel}）` : '已关闭像素超分（挂了也可跳过）');
+  } else if (pluginKey === 'lockface' && t === 'video' && base.lockfaceMounted) {
+    bp.lockface = nextOn;
+    if (nextOn) {
+      setVidSubmode('multiref');
+      if (!(state.video.multiItems || []).some(x => x.media_type === 'image' || !x.media_type)) _bwState.step.video = 'media';
+      toast('已开启多图锁脸：必须上传至少 1 张人物参考图（底座已锁定 Ref2VA）');
+    } else {
+      const nonSub = ap?.slots?.base?.non_lockface_submode || 'standard';
+      setVidSubmode(nonSub);
+      if (_bwState.step.video === 'media' && !_bwPresetNeedsMedia(ap, 'video')) _bwState.step.video = 'prompt';
+      toast('已关闭多图锁脸（挂了也可跳过）');
+    }
+  }
+  renderBeginnerPresetDocks();
+  schedulePreview(true);
+}
+
 export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
   const { builtins, customs } = _bwGetBeginnerCardsForTask(t);
   let target = customs.find(r => r.id === presetId);
@@ -506,25 +600,34 @@ export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
   if (!target) return;
   pwHydrateRecipeToWorkshop(target);
   const compiled = pwCompileSlotsToV2();
+  const pi = pwPluginInfo(compiled.slots);
   state[t].activePreset = { ...target, slots: compiled.slots, params: compiled.params, required_models: target.required_models || compiled.required_models };
+  state[t].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive, lockface: pi.lockfaceActive };
   _bwState.optMediaOpen[t] = false;
   const needMedia = _bwPresetNeedsMedia(state[t].activePreset, t);
   const desired = opts.targetStep && ['media', 'prompt', 'finish'].includes(opts.targetStep) ? opts.targetStep : (needMedia ? 'media' : 'prompt');
   _bwState.step[t] = (desired === 'media' && !needMedia) ? 'prompt' : desired;
 
   if (t === 'video') {
-    const sub = compiled.slots.base.submode || 'standard';
+    const sub = pi.lockfaceActive ? 'multiref' : (compiled.slots.base.submode || 'standard');
     if (['standard', 'fl2va', 'multiref', 'inpaint', 'extend'].includes(sub)) setVidSubmode(sub);
+    if (sub === 'extend') syncVidField('aspect', 'auto');
+    else if (state.video.aspect === 'auto') syncVidField('aspect', (compiled.slots.base.aspect && compiled.slots.base.aspect !== 'auto') ? compiled.slots.base.aspect : '16:9');
     if (compiled.params.seconds) onVidDurPreset('b', String(compiled.params.seconds));
+    syncLatentUpscale('video', 'latentUpscaler', pi.latentActive ? pi.latentModel : 'off');
+    syncChainedUpscale('video', 'upscaler', pi.pixelActive ? pi.pixelModel : 'off');
   } else if (t === 'swap' && compiled.params.swap_engine) {
     state.swap.roleInputMode = compiled.slots.base.role_input_mode || 'character';
     setSwapEngine(compiled.params.swap_engine, { preserveCkpt: true, preserveMp: true, silent: true });
     syncSwapField('pins', compiled.slots.base.pins || '');
     syncSwapField('keyframeUntil', compiled.slots.base.keyframe_until ?? 0.9);
+    syncLatentUpscale('swap', 'latentUpscaler', pi.latentActive ? pi.latentModel : 'off');
+    syncChainedUpscale('swap', 'upscaler', pi.pixelActive ? pi.pixelModel : 'off');
     invokeAction('renderSwapDrops');
     bwRenderSwapGuideBanners();
   } else if (t === 'image') {
     setImgSubmode(compiled.slots.base.submode === 'inpaint' ? 'inpaint' : 'standard');
+    syncChainedUpscale('image', 'upscaler', pi.pixelActive ? pi.pixelModel : 'off');
   }
   pwSyncHardwareSettings(compiled.slots);
   renderBeginnerPresetDocks();
@@ -535,8 +638,13 @@ export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
 export function bwOnWorkshopApplied(targetTask) {
   const tk = targetTask || store.task || 'video';
   if (!['video', 'swap', 'image'].includes(tk)) return;
+  const ap = state[tk]?.activePreset;
+  if (ap) {
+    const pi = pwPluginInfo(ap.slots);
+    state[tk].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive, lockface: pi.lockfaceActive };
+  }
   _bwState.optMediaOpen[tk] = false;
-  _bwState.step[tk] = _bwPresetNeedsMedia(state[tk]?.activePreset, tk) ? 'media' : 'prompt';
+  _bwState.step[tk] = _bwPresetNeedsMedia(ap, tk) ? 'media' : 'prompt';
 }
 
 export function pwOnBegDockDragOver(ev) { ev.preventDefault(); ev.currentTarget?.classList?.add('is-dragover'); }
@@ -625,6 +733,7 @@ function _bwRenderLightboxBody() {
       <button type="button" class="btn btn-sm" onclick="bwToggleLbStar()">${it.starred ? '★ 已收藏' : '☆ 收藏'}</button>
       ${it.meta?.params ? `<button type="button" class="btn btn-sm" onclick="bwReuseLbMeta()">复用参数</button>` : ''}
       ${(it.kind === 'video' || it.kind === 'swap') ? `<button type="button" class="btn btn-sm" onclick="bwExtractLbLastFrame()">尾帧 → 续拍</button>` : ''}
+      ${(it.kind === 'video' || it.kind === 'swap') && it.path ? `<button type="button" class="btn btn-sm" onclick="bwExtendLbVideo()">整段 → 无缝续拍</button>` : ''}
       <button type="button" class="btn btn-sm" onclick="bwHandoffLbUpscale()">2× 超分</button>
     </div>
     <a class="btn btn-sm btn-blue" href="${esc(it.url)}" download>下载保存</a>`;
@@ -696,6 +805,23 @@ export async function bwExtractLbLastFrame() {
   if (!it) return;
   bwCloseResultLightbox();
   await extractLastFrameToVideo(it.kind, it.rel || it.name);
+}
+
+export function bwExtendLbVideo() {
+  const it = _bwState.lbItem;
+  if (!it?.path) return toast('未找到该视频文件路径');
+  bwCloseResultLightbox();
+  setTask('video');
+  pwApplyPresetToBeginner('video', 'scene_extend', { targetStep: 'prompt' });
+  state.video.extendPath = it.path;
+  state.video.extendUrl = it.url || '';
+  state.video.extendThumbUrl = it.thumb_url || '';
+  state.video.extendName = it.name || it.rel || '';
+  state.video.extendMeta = it.meta ? { width: it.width || 0, height: it.height || 0, duration: it.meta.seconds || it.meta.duration || 0 } : null;
+  renderVidDrops();
+  renderBeginnerPresetDocks();
+  schedulePreview(true);
+  toast('已载入整段视频到续拍，直接写下一段剧情即可');
 }
 
 export function bwHandoffLbUpscale() {
@@ -838,7 +964,9 @@ export function initBeginnerWizard() {
       pwHydrateRecipeToWorkshop(rec);
       const t = rec.target_task || 'video';
       if (state[t]) {
+        const pi = pwPluginInfo(rec.slots);
         state[t].activePreset = rec;
+        state[t].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive, lockface: pi.lockfaceActive };
         _bwState.step[t] = _bwPresetNeedsMedia(rec, t) ? 'media' : 'prompt';
       }
       applyRecipe(rec.id, { preserveCanvas: true });
@@ -860,6 +988,7 @@ registerActions({
   pwBegSetField,
   pwClearBeginnerPreset,
   pwApplyPresetToBeginner,
+  bwToggleBegPlugin,
   bwOnWorkshopApplied,
   bwSetCatFilter,
   bwOnPresetDeleted,
@@ -880,5 +1009,6 @@ registerActions({
   bwToggleLbStar,
   bwReuseLbMeta,
   bwExtractLbLastFrame,
+  bwExtendLbVideo,
   bwHandoffLbUpscale,
 });

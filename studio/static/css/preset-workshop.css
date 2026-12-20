@@ -3168,6 +3168,7 @@ html[data-theme="dark"] .bw-cut-chip {
 #beginnerView.bw-shell #bVidSubmodeHint,
 #beginnerView.bw-shell #bImgEngineBadge,
 #beginnerView.bw-shell #bv-multi-box details.fold,
+#beginnerView.bw-shell #bv-ext-box > .sub,
 #beginnerView.bw-shell .inp-ctrl-row,
 #beginnerView.bw-shell #b-upscale .step-hd > .sub,
 #beginnerView.bw-shell .bw-step-nav:empty {
@@ -3237,4 +3238,159 @@ html[data-theme="dark"] .bw-cut-chip {
 }
 @media (max-width: 720px) {
   .bw-up-grid { grid-template-columns: 1fr; }
+}
+
+/* ============================================================================
+ * Variant Step Pills, Mounted Plugin Checkboxes, Ref2VA Lock & Beginner Toggles
+ * ========================================================================== */
+.pw-card-variants,
+.pw-card-plugins,
+.bw-rail-plugins,
+.bw-plugin-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.pw-var-pill {
+  padding: 2px 9px;
+  border-radius: 99px;
+  border: 1px solid var(--line-hover);
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+}
+.pw-var-pill:hover {
+  border-color: var(--blue-l);
+  color: var(--ink);
+  background: var(--surface);
+}
+.pw-var-pill.active {
+  border-color: var(--blue);
+  background: var(--blue-s);
+  color: var(--blue);
+}
+.pw-plug-chk {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  border-radius: 7px;
+  border: 1px solid var(--line);
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  user-select: none;
+  transition: 0.14s;
+}
+.pw-plug-chk input[type="checkbox"] {
+  margin: 0;
+  width: 12px;
+  height: 12px;
+  accent-color: #10B981;
+  cursor: pointer;
+}
+.pw-plug-chk:hover {
+  border-color: var(--blue-l);
+  color: var(--ink);
+}
+.pw-plug-chk.is-on {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.12);
+  color: #047857;
+}
+html[data-theme="dark"] .pw-plug-chk.is-on {
+  color: #6EE7B7;
+  background: rgba(16, 185, 129, 0.18);
+}
+.pw-plug-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 2px 7px;
+  border-radius: 7px;
+  border: 1px dashed var(--line-hover);
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 600;
+}
+.pw-ref-lock-badge {
+  margin-bottom: 10px;
+  padding: 7px 11px;
+  border-radius: 9px;
+  border: 1px solid rgba(139, 92, 246, 0.45);
+  background: rgba(139, 92, 246, 0.10);
+  color: #6D28D9;
+  font-size: 12px;
+  font-weight: 700;
+}
+html[data-theme="dark"] .pw-ref-lock-badge {
+  color: #DDD6FE;
+  background: rgba(139, 92, 246, 0.18);
+}
+.pw-up-opt-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 10px;
+  padding: 8px 11px;
+  border-radius: 10px;
+  border: 1px dashed var(--line-hover);
+  background: var(--soft);
+}
+.bw-rail-plugins {
+  margin-top: 2px;
+}
+.bw-plug-chip {
+  padding: 2px 7px;
+  border-radius: 99px;
+  border: 1px solid var(--line-hover);
+  background: var(--surface);
+  color: var(--ink-2);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+}
+.bw-plug-chip.active {
+  border-color: rgba(16, 185, 129, 0.55);
+  background: rgba(16, 185, 129, 0.14);
+  color: #047857;
+}
+html[data-theme="dark"] .bw-plug-chip.active {
+  color: #6EE7B7;
+  background: rgba(16, 185, 129, 0.20);
+}
+.bw-plugin-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 7px 12px;
+  border-radius: 10px;
+  border: 1.5px solid var(--line);
+  background: var(--soft);
+  color: var(--ink-2);
+  font-size: 12.5px;
+  font-weight: 700;
+  cursor: pointer;
+  transition: 0.14s;
+}
+.bw-plugin-pill:hover {
+  border-color: var(--blue-l);
+  background: var(--surface);
+  color: var(--ink);
+}
+.bw-plugin-pill.active {
+  border-color: #10B981;
+  background: rgba(16, 185, 129, 0.13);
+  color: #047857;
+}
+html[data-theme="dark"] .bw-plugin-pill.active {
+  color: #6EE7B7;
+  background: rgba(16, 185, 129, 0.20);
 }

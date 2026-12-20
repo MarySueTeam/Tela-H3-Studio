@@ -123,6 +123,46 @@ class PresetWorkshopTests(unittest.TestCase):
         self.assertTrue(st.get("ok"), st)
         self.assertEqual(st.get("stage"), "local")
 
+    def test_lora_step_variant_resolution_and_ref2va_role(self):
+        from studio.compilers.specs_features import resolve_auto_checkpoint_and_lora
+        fake_scan = {
+            "available_dit": [
+                {"filename": "minimax_h3_fl2va_pruned_int8_convrot.safetensors", "role": "fl2va", "precision": "int8"},
+                {"filename": "minimax_h3_ref2va_pruned_int8_convrot.safetensors", "role": "ref2va", "precision": "int8"},
+            ],
+            "available_loras": [
+                {"filename": "pika_h3_flex_fl2va_v1_bf16.safetensors", "role": "fl2va"},
+                {"filename": "pika_h3_flex_turbo_8step_hd_fl2va.safetensors", "role": "fl2va"},
+                {"filename": "pika_h3_flex_ref2va_v1_bf16.safetensors", "role": "ref2va"},
+                {"filename": "pika_h3_flex_turbo_8step_hd_ref2va.safetensors", "role": "ref2va"},
+                {"filename": "minimax_h3_fl2v_turbo_8step_v1.0_comfyui_bf16.safetensors", "role": "fl2va"},
+                {"filename": "minimax_h3_fl2v_turbo_4step_v0.1.safetensors", "role": "fl2va"},
+                {"filename": "minimax_h3_ref2v_turbo_8step_v1.0.safetensors", "role": "ref2va"},
+            ],
+        }
+        with patch("studio.app.scan_models_directory", return_value=fake_scan):
+            _, l_p6_fl = resolve_auto_checkpoint_and_lora("", "auto", "auto_pika", "fl2va")
+            _, l_p8_fl = resolve_auto_checkpoint_and_lora("", "auto", "auto_pika_8step", "fl2va")
+            _, l_p6_ref = resolve_auto_checkpoint_and_lora("", "auto", "auto_pika", "ref2va")
+            _, l_p8_ref = resolve_auto_checkpoint_and_lora("", "auto", "auto_pika_8step", "ref2va")
+            _, l_lx4_fl = resolve_auto_checkpoint_and_lora("", "auto", "auto_lightx2v_4step", "fl2va")
+            _, l_lx8_ref = resolve_auto_checkpoint_and_lora("", "auto", "auto_lightx2v", "ref2va")
+        self.assertEqual(l_p6_fl, "pika_h3_flex_fl2va_v1_bf16.safetensors")
+        self.assertEqual(l_p8_fl, "pika_h3_flex_turbo_8step_hd_fl2va.safetensors")
+        self.assertEqual(l_p6_ref, "pika_h3_flex_ref2va_v1_bf16.safetensors")
+        self.assertEqual(l_p8_ref, "pika_h3_flex_turbo_8step_hd_ref2va.safetensors")
+        self.assertEqual(l_lx4_fl, "minimax_h3_fl2v_turbo_4step_v0.1.safetensors")
+        self.assertEqual(l_lx8_ref, "minimax_h3_ref2v_turbo_8step_v1.0.safetensors")
+
+    def test_config_center_video_categories_and_no_fasth3_or_lockface_card(self):
+        src = (Path(__file__).resolve().parents[1] / "studio" / "static" / "js" / "workspaces" / "preset-workshop.js").read_text(encoding="utf-8")
+        for cat in ("id: 'original'", "id: 'cinema'", "id: 'mainstream'", "id: 'fast'", "id: 'extend'"):
+            self.assertIn(cat, src)
+        for card in ("id: 'scene_native25'", "id: 'scene_czx15'", "id: 'scene_pika'", "id: 'scene_lightx2v'", "id: 'scene_anyflow'", "id: 'scene_pih3'", "id: 'scene_lowvram'", "id: 'scene_extend'"):
+            self.assertIn(card, src)
+        self.assertNotIn("id: 'scene_lockface'", src)
+        self.assertNotIn("fasth3", src.lower())
+
 
 if __name__ == "__main__":
     unittest.main()
