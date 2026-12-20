@@ -7,7 +7,7 @@
  * ========================================================================== */
 
 import { state, store } from '../core/store-schema.js';
-import { esc, toast, registerActions, invokeAction, releaseVideoEl } from '../core/binding-actions.js';
+import { esc, toast, registerActions, invokeAction, releaseVideoEl, getVideoSize, getImageSize } from '../core/binding-actions.js';
 import { callApiJson } from '../core/api-stream.js';
 import { setTask, syncLatentUpscale, syncChainedUpscale } from '../components/shared-panels.js';
 import { setImgSubmode, syncImgField, syncUpscaleField } from './image-upscale.js';
@@ -151,8 +151,8 @@ function _bwFullPipeline(t) {
       : [...base, { key: 'prompt', num: '02', label: '写画面与构图' }];
   }
   return needMedia
-    ? [...base, { key: 'media', num: '02', label: '上传素材' }, { key: 'prompt', num: '03', label: '写画面描述' }, { key: 'finish', num: '04', label: '画幅时长与生成' }]
-    : [...base, { key: 'prompt', num: '02', label: '写画面描述' }, { key: 'finish', num: '03', label: '画幅时长与生成' }];
+    ? [...base, { key: 'media', num: '02', label: '上传素材' }, { key: 'prompt', num: '03', label: '写画面描述' }, { key: 'finish', num: '04', label: '画幅、分辨率与生成' }]
+    : [...base, { key: 'prompt', num: '02', label: '写画面描述' }, { key: 'finish', num: '03', label: '画幅、分辨率与生成' }];
 }
 
 function _bwStepSubtitle(t, key) {
@@ -185,9 +185,10 @@ function _bwStepSubtitle(t, key) {
     return raw.length > 14 ? `${raw.slice(0, 14)}…` : raw;
   }
   if (key === 'finish') {
-    if (t === 'image') return `${st.aspect || '9:16'} · 点开始出图`;
+    if (t === 'image') return `${st.aspect || '9:16'} · ${getImageSize(st.aspect || '9:16', st.mp || '4mp').replace('x', '×')}`;
     if (t === 'swap') return `${st.aspect || 'auto'} · ${st.durMode === 'full' ? '完整原片' : '5秒试片'}`;
-    return `${st.aspect === 'auto' ? '自动画幅' : (st.aspect || '16:9')} · ${st.seconds || 5}秒 · ${(st.audioMode || 'generate') === 'none' ? '静音' : '有声'}`;
+    const szTxt = st.aspect === 'auto' ? `自动画幅 · ${st.mp || '0.98'}MP` : `${st.aspect || '16:9'} · ${getVideoSize(st.aspect || '16:9', st.mp || '0.98').replace('x', '×')}`;
+    return `${szTxt} · ${st.seconds || 5}秒`;
   }
   return '';
 }
@@ -283,6 +284,66 @@ function _bwRenderRail(t) {
   </div>`;
 }
 
+function _bwFormatScaleSize(rawSize, mult) {
+  const m = String(rawSize || '').match(/^(\d+)[x×](\d+)$/i);
+  if (!m) return '';
+  const sc = Number(mult) || 1;
+  return `${Math.round((Number(m[1]) * sc) / 16) * 16}×${Math.round((Number(m[2]) * sc) / 16) * 16}`;
+}
+
+function _bwRenderSizePreview(t) {
+  const st = state[t] || {};
+  const ap = st.activePreset;
+  const up = ap?.slots?.upscale || {};
+  const pi = _bwActivePlugins(t);
+  const latSc = Number(up.latent_scale) || 2;
+  const pixSc = Number(up.pixel_scale) || (pi.pixelModel === 'relayvsr-x4' ? 4 : 2);
+  if (t === 'video' && st.aspect === 'auto') {
+    const curMp = String(st.mp || '0.98');
+    const parts = [`<span class="bw-sp-val">跟随原视频比例（按 ${esc(curMp)}MP 档位）</span>`];
+    if (pi.latentActive) parts.push(`<span class="bw-sp-arrow">➔</span><span class="bw-sp-step">二采 ×${latSc}</span>`);
+    if (pi.pixelActive) parts.push(`<span class="bw-sp-arrow">➔</span><span class="bw-sp-step">超分 ×${pixSc}</span>`);
+    return `<div class="bw-size-preview"><span class="bw-sp-lbl">📐 预计成片分辨率</span>${parts.join('')}</div>`;
+  }
+  const aspShow = t === 'image' ? (st.aspect || '9:16') : (st.aspect === 'auto' ? (st.vidMeta?.suggested_aspect || '9:16') : (st.aspect || '16:9'));
+  const curMp = t === 'image' ? String(st.mp || '4mp').toLowerCase() : String(st.mp || (t === 'swap' ? '0.57' : '0.98'));
+  const baseRaw = t === 'image' ? getImageSize(aspShow, curMp) : getVideoSize(aspShow, curMp);
+  const baseDisp = baseRaw.replace('x', '×');
+  const prefix = (t === 'swap' && st.aspect === 'auto') ? '跟随原视频 · 约 ' : '';
+  const parts = [`<span class="bw-sp-val mono">${prefix}${esc(baseDisp)}</span>`];
+  let curRaw = baseRaw;
+  if (t !== 'image' && pi.latentActive) {
+    const latSz = _bwFormatScaleSize(curRaw, latSc);
+    if (latSz) { parts.push(`<span class="bw-sp-arrow">➔</span><span class="bw-sp-step mono">二采 ${esc(latSz)}</span>`); curRaw = latSz; }
+  }
+  if (pi.pixelActive) {
+    const pixSz = _bwFormatScaleSize(curRaw, pixSc);
+    if (pixSz) parts.push(`<span class="bw-sp-arrow">➔</span><span class="bw-sp-step mono">超分 ${esc(pixSz)}</span>`);
+  }
+  const lbl = t === 'image' ? '📐 预计出图分辨率' : '📐 预计成片分辨率';
+  return `<div class="bw-size-preview"><span class="bw-sp-lbl">${lbl}</span>${parts.join('')}</div>`;
+}
+
+function _bwRenderMpGroup(t) {
+  const st = state[t] || {};
+  if (t === 'image') {
+    const cur = String(st.mp || '4mp').toLowerCase();
+    const list = [['1mp', '⚡ 1K 快速'], ['2mp', '🛡️ 2K 轻量'], ['4mp', '✨ 2K+ 推荐'], ['8mp', '🎬 4K 超清'], ['12mp', '👑 5K 旗舰']];
+    if (!list.some(([v]) => v === cur)) list.push([cur, cur.toUpperCase()]);
+    const asp = st.aspect || '9:16';
+    return `<div class="bp-intent-group"><div class="lbl">清晰度 / 分辨率</div><div class="bp-intent-row bw-inline-row">${list.map(([v, l]) => `<button type="button" class="bp-pill-btn bw-mp-pill ${cur === v ? 'active' : ''}" onclick="pwBegSetField('image','mp','${v}')"><span>${l}</span><span class="bw-mp-px mono">${esc(getImageSize(asp, v).replace('x', '×'))}</span></button>`).join('')}</div></div>`;
+  }
+  const isSwap = t === 'swap';
+  const cur = String(st.mp || (isSwap ? '0.57' : '0.98'));
+  const list = isSwap
+    ? [['0.5', '🛡️ 省显存'], ['0.57', '⚡ Viggle 标准'], ['0.7', '⚖️ 均衡'], ['0.98', '✨ 高清']]
+    : [['0.4', '⚡ 极速试片'], ['0.5', '🛡️ 省显存'], ['0.7', '⚖️ 均衡'], ['0.98', '✨ 高清（推荐）'], ['1.5', '🎬 超清'], ['2.0', '👑 旗舰']];
+  if (!list.some(([v]) => v === cur)) list.push([cur, `${cur}MP`]);
+  const isAutoVid = !isSwap && st.aspect === 'auto';
+  const aspShow = isAutoVid ? '16:9' : (st.aspect === 'auto' ? (st.vidMeta?.suggested_aspect || '9:16') : (st.aspect || '16:9'));
+  return `<div class="bp-intent-group"><div class="lbl">清晰度 / 分辨率</div><div class="bp-intent-row bw-inline-row">${list.map(([v, l]) => `<button type="button" class="bp-pill-btn bw-mp-pill ${cur === v ? 'active' : ''}" onclick="pwBegSetField('${t}','mp','${v}')"><span>${l}</span><span class="bw-mp-px mono">${esc(isAutoVid ? `${v}MP` : getVideoSize(aspShow, v).replace('x', '×'))}</span></button>`).join('')}</div></div>`;
+}
+
 function _bwRenderIntentCard(t, stepNum) {
   const st = state[t] || {};
   const sumBar = `<button type="button" class="bw-summary-bar" onclick="pwWizGo('${t}','prompt')">
@@ -303,9 +364,11 @@ function _bwRenderIntentCard(t, stepNum) {
     ];
     const durs = [[5, '5 秒'], [10, '10 秒'], [15, '15 秒']];
     return `<div class="card stack" style="gap:14px;">
-      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>画幅与时长</div><span class="sub">选好后直接点下方开始生成</span></div>
+      <div class="step-hd" style="margin-bottom:0;"><div class="step-t"><span class="step-n">${stepNum}</span>画幅、分辨率与时长</div><span class="sub">选好后直接点下方开始生成</span></div>
       ${sumBar}
       <div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${st.aspect === v ? 'active' : ''}" onclick="pwBegSetField('video','aspect','${v}')">${l}</button>`).join('')}</div></div>
+      ${_bwRenderMpGroup('video')}
+      ${_bwRenderSizePreview('video')}
       <div class="bp-intent-group"><div class="lbl">视频时长</div><div class="bp-intent-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${Number(st.seconds) === v ? 'active' : ''}" onclick="pwBegSetField('video','seconds',${v})">${l}</button>`).join('')}</div></div>
       ${variantRow}
       ${_bwRenderPluginToggles('video', false)}
@@ -419,14 +482,14 @@ export function renderBeginnerPresetDocks() {
       const sd = document.getElementById('bSwapInlineDur');
       if (sd) {
         const durs = [['preview_5s', '⚡ 先试 5 秒（推荐）'], ['full', '🎞️ 完整原视频']];
-        sd.innerHTML = `<div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row bw-inline-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.swap.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>${_bwRenderPluginToggles('swap', false)}`;
+        sd.innerHTML = `<div class="bp-intent-group"><div class="lbl">换人长度</div><div class="bp-intent-row bw-inline-row">${durs.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.swap.durMode || 'preview_5s') === v ? 'active' : ''}" onclick="pwBegSetField('swap','dur','${v}')">${l}</button>`).join('')}</div></div>${_bwRenderMpGroup('swap')}${_bwRenderSizePreview('swap')}${_bwRenderPluginToggles('swap', false)}`;
       }
     }
     if (t === 'image') {
       const ia = document.getElementById('bImgInlineAspect');
       if (ia) {
         const aspects = [['9:16', '📱 竖屏 9:16'], ['3:4', '🖼️ 写真 3:4'], ['16:9', '🖥️ 横屏 16:9'], ['1:1', '⬜ 方形 1:1']];
-        ia.innerHTML = `<div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row bw-inline-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.image.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>${_bwRenderPluginToggles('image', false)}`;
+        ia.innerHTML = `<div class="bp-intent-group"><div class="lbl">画面方向</div><div class="bp-intent-row bw-inline-row">${aspects.map(([v, l]) => `<button type="button" class="bp-pill-btn ${(state.image.aspect || '9:16') === v ? 'active' : ''}" onclick="pwBegSetField('image','aspect','${v}')">${l}</button>`).join('')}</div></div>${_bwRenderMpGroup('image')}${_bwRenderSizePreview('image')}${_bwRenderPluginToggles('image', false)}`;
       }
     }
 
@@ -435,7 +498,7 @@ export function renderBeginnerPresetDocks() {
     if (pNav) {
       pNav.innerHTML = (t === 'swap' || t === 'image')
         ? ''
-        : `<button type="button" class="btn" onclick="pwWizPrev('${t}')">← 上一步</button><button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">下一步：选画幅和时长 ➔</button>`;
+        : `<button type="button" class="btn" onclick="pwWizPrev('${t}')">← 上一步</button><button type="button" class="btn btn-blue bw-next-btn" onclick="pwWizNext('${t}')">下一步：选画幅和分辨率 ➔</button>`;
     }
 
     const finNum = steps.find(x => x.key === 'finish')?.num || '03';
@@ -535,16 +598,20 @@ export function pwWizToggleOptMedia(t) {
 export function pwBegSetField(t, field, val) {
   if (t === 'video') {
     if (field === 'aspect') syncVidField('aspect', val);
+    else if (field === 'mp') syncVidField('mp', val);
     else if (field === 'seconds') onVidDurPreset('b', String(val));
     else if (field === 'audio') syncVidField('audio', val);
   } else if (t === 'swap') {
     if (field === 'aspect') syncSwapField('aspect', val);
+    else if (field === 'mp') syncSwapField('mp', val);
     else if (field === 'dur') syncSwapField('dur', val);
   } else if (t === 'image') {
     if (field === 'aspect') syncImgField('aspect', val);
+    else if (field === 'mp') syncImgField('mp', val);
   }
   renderBeginnerPresetDocks();
   bwRenderSwapGuideBanners();
+  schedulePreview(true);
 }
 
 export function pwClearBeginnerPreset(t) {
@@ -614,6 +681,7 @@ export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
     if (['standard', 'fl2va', 'multiref', 'inpaint', 'extend'].includes(sub)) setVidSubmode(sub);
     if (sub === 'extend') syncVidField('aspect', 'auto');
     else if (state.video.aspect === 'auto') syncVidField('aspect', (compiled.slots.base.aspect && compiled.slots.base.aspect !== 'auto') ? compiled.slots.base.aspect : '16:9');
+    if (compiled.slots.base.mp) syncVidField('mp', String(compiled.slots.base.mp));
     if (compiled.params.seconds) onVidDurPreset('b', String(compiled.params.seconds));
     syncLatentUpscale('video', 'latentUpscaler', pi.latentActive ? pi.latentModel : 'off');
     syncChainedUpscale('video', 'upscaler', pi.pixelActive ? pi.pixelModel : 'off');
@@ -621,6 +689,7 @@ export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
     state.swap.roleInputMode = compiled.slots.base.role_input_mode || 'character';
     setSwapEngine(compiled.params.swap_engine, { preserveCkpt: true, preserveMp: true, silent: true });
     syncSwapField('pins', compiled.slots.base.pins || '');
+    if (compiled.slots.base.mp) syncSwapField('mp', String(compiled.slots.base.mp));
     syncSwapField('keyframeUntil', compiled.slots.base.keyframe_until ?? 0.9);
     syncLatentUpscale('swap', 'latentUpscaler', pi.latentActive ? pi.latentModel : 'off');
     syncChainedUpscale('swap', 'upscaler', pi.pixelActive ? pi.pixelModel : 'off');
@@ -628,6 +697,7 @@ export function pwApplyPresetToBeginner(t, presetId, opts = {}) {
     bwRenderSwapGuideBanners();
   } else if (t === 'image') {
     setImgSubmode(compiled.slots.base.submode === 'inpaint' ? 'inpaint' : 'standard');
+    if (compiled.slots.base.mp) syncImgField('mp', String(compiled.slots.base.mp).toLowerCase());
     syncChainedUpscale('image', 'upscaler', pi.pixelActive ? pi.pixelModel : 'off');
   }
   pwSyncHardwareSettings(compiled.slots);
@@ -643,6 +713,12 @@ export function bwOnWorkshopApplied(targetTask) {
   if (ap) {
     const pi = pwPluginInfo(ap.slots);
     state[tk].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive };
+    const mp = ap?.slots?.base?.mp;
+    if (mp) {
+      if (tk === 'video') syncVidField('mp', String(mp));
+      else if (tk === 'swap') syncSwapField('mp', String(mp));
+      else if (tk === 'image') syncImgField('mp', String(mp).toLowerCase());
+    }
   }
   _bwState.optMediaOpen[tk] = false;
   _bwState.step[tk] = _bwPresetNeedsMedia(ap, tk) ? 'media' : 'prompt';
@@ -968,6 +1044,12 @@ export function initBeginnerWizard() {
         const pi = pwPluginInfo(rec.slots);
         state[t].activePreset = rec;
         state[t].begPlugins = { latent: pi.latentActive, pixel: pi.pixelActive };
+        const mp = rec?.slots?.base?.mp;
+        if (mp) {
+          if (t === 'video') syncVidField('mp', String(mp));
+          else if (t === 'swap') syncSwapField('mp', String(mp));
+          else if (t === 'image') syncImgField('mp', String(mp).toLowerCase());
+        }
         _bwState.step[t] = _bwPresetNeedsMedia(rec, t) ? 'media' : 'prompt';
       }
       applyRecipe(rec.id, { preserveCanvas: true });

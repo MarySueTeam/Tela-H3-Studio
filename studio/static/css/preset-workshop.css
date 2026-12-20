@@ -3433,3 +3433,24 @@ html[data-theme="dark"] .la-badge.warn { color: #FCD34D; background: rgba(245, 1
   cursor: pointer; transition: 0.14s; white-space: nowrap;
 }
 .api-preset-pill:hover { border-color: var(--blue); color: var(--blue); background: var(--blue-s); }
+
+/* Beginner Mode Resolution Pills & Live Output Size Preview */
+.bw-mp-pill {
+  display: inline-flex; flex-direction: column; align-items: center; gap: 2px;
+  padding: 7px 11px; line-height: 1.2;
+}
+.bw-mp-px { font-size: 10.5px; color: var(--ink-2); opacity: 0.85; }
+.bw-mp-pill.active .bw-mp-px { color: var(--blue); opacity: 1; font-weight: 700; }
+.bw-size-preview {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 6px 8px;
+  padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line);
+  background: var(--soft); font-size: 12.5px; color: var(--ink);
+}
+.bw-sp-lbl { font-weight: 700; color: var(--ink-2); }
+.bw-sp-val { font-weight: 800; color: var(--blue); }
+.bw-sp-arrow { color: var(--ink-2); font-size: 11px; }
+.bw-sp-step {
+  padding: 2px 7px; border-radius: 99px; font-size: 11.5px; font-weight: 700;
+  border: 1px solid rgba(16, 185, 129, 0.45); background: rgba(16, 185, 129, 0.12); color: #047857;
+}
+html[data-theme="dark"] .bw-sp-step { color: #6EE7B7; background: rgba(16, 185, 129, 0.20); }

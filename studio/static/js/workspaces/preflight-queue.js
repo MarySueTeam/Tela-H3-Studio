@@ -522,13 +522,13 @@ function _pqOverlayBeginnerPreset(kind, body) {
     if (p.latent_upscaler_mode) out.latent_upscaler_mode = p.latent_upscaler_mode;
     if (p.latent_upscaler_scale != null) out.latent_upscaler_scale = Number(p.latent_upscaler_scale) || 2;
     if (p.latent_upscaler_denoise != null) out.latent_upscaler_denoise = Number(p.latent_upscaler_denoise);
-    if (p.mp) out.mp = String(p.mp);
+    if (p.mp && !out.mp) out.mp = String(p.mp);
     if (kind === 'video' && p.dwd_adapter != null) out.dwd_adapter = p.dwd_adapter;
     if (kind === 'swap' && p.swap_engine) out.swap_engine = p.swap_engine;
     if (kind === 'swap' && p.pins != null && !state.swap.pins) out.pins = String(p.pins);
     if (kind === 'swap' && p.keyframe_until != null) out.keyframe_until = Number(p.keyframe_until);
   } else if (kind === 'image') {
-    if (p.megapixels) out.megapixels = String(p.megapixels);
+    if (p.megapixels && !out.megapixels) out.megapixels = String(p.megapixels);
     if (p.steps != null) out.steps = Math.round(Number(p.steps) || 0);
     if (p.cfg != null) out.cfg = Number(p.cfg) || 1.0;
     if (p.sampler) out.sampler = p.sampler;

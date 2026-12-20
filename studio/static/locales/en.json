@@ -6916,5 +6916,14 @@
   "请替换为接入点": "replace-with-endpoint-id",
   "请点拉取选模型": "click Fetch to choose a model",
   "豆包": "Doubao",
-  "通义千问": "Qwen"
+  "通义千问": "Qwen",
+  "分辨率与时长": "resolution & duration",
+  "分辨率与生成": "resolution & generate",
+  "快速": "Fast",
+  "标准": "Standard",
+  "档位": "tier",
+  "跟随原视频比例": "Follow source aspect",
+  "选画幅和分辨率": "Choose aspect & resolution",
+  "预计出图分辨率": "Est. output size",
+  "预计成片分辨率": "Est. video size"
 }
